@@ -44,9 +44,9 @@ def pad_packets(*evs):
 def run_pad(app, mp, devs, read=None, node="/dev/input/js9", open_=lambda p, f: 77):
     """Run the joystick reader once against patched I/O; time.sleep ends the loop."""
     closed = []
-    app._closing = False
+    app._closing = app.preview_only = False
     mp.setattr(discovery, "find_devices", devs)
-    mp.setattr(discovery, "find_dinput_wireless", lambda: None)
+    mp.setattr(discovery, "find_dinput_wireless", lambda: "/dev/hidraw-dinput")    # ignored outside preview
     mp.setattr(discovery, "find_input_node", lambda usb: node)
     mp.setattr(live_input.os, "open", open_)
     mp.setattr(live_input.os, "read", read)
@@ -166,6 +166,7 @@ def test_decode_dinput_axes_hat_and_battery():
 def test_read_pad_dinput_is_passive_and_clears_on_unplug(monkeypatch):
     app = live_input.PadInput()
     app._closing, app.pad_down, app.pad_axes, app.press_t = False, set(), {}, {}
+    app.preview_only = True
     node = "/dev/hidraw12"
     opened, closed = [], []
     # Real neutral report from https://github.com/ascendedent/8bitdo-Linux-Software/issues/1.
@@ -200,10 +201,10 @@ def test_read_pad_dinput_is_passive_and_clears_on_unplug(monkeypatch):
     assert not app.pad_down and not app.pad_axes and app.dinput_battery is None
 
 
-@pytest.mark.parametrize("stop", ["EOF", "closing"])
+@pytest.mark.parametrize("stop", ["EOF", "closing", "config read"])
 def test_dinput_reader_recovers_from_transient_events(monkeypatch, stop):
     pad = live_input.PadInput()
-    pad._closing, pad.pad_down, pad.pad_axes = False, set(), {}
+    pad._closing, pad.pad_down, pad.pad_axes, pad.preview_only = False, set(), {}, True
     closed = []
     monkeypatch.setattr(live_input.os, "open", lambda *_: (_ for _ in ()).throw(PermissionError()))
     pad._read_dinput("inaccessible")
@@ -219,6 +220,8 @@ def test_dinput_reader_recovers_from_transient_events(monkeypatch, stop):
             raise BlockingIOError()
         if packet == b"\x00" and stop == "closing":
             pad._closing = True
+        if packet == b"\x00" and stop == "config read":   # another pad's config was read: leave the preview
+            pad.preview_only = False
         return packet
 
     monkeypatch.setattr(live_input.os, "read", read)

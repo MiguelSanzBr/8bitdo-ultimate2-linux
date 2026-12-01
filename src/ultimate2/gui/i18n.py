@@ -131,10 +131,10 @@ EN = {
     "O modo DInput sem fio permite testar os botões e analógicos, mas não permite ler nem gravar a configuração.":
         "Wireless DInput lets you test buttons and sticks, but cannot read or write the configuration.",
     "DInput sem fio: apenas teste de entradas.": "Wireless DInput: input preview only.",
-    "Para editar as configurações, conecte o cabo USB. Para usar XInput sem fio, desligue o controle "
-    "e pressione Home sem segurar A, B, X ou Y.":
-        "To edit settings, connect via USB. For wireless XInput, turn the controller off, "
-        "then press Home without holding a face button.",
+    "Para editar as configurações, volte ao XInput: desligue o controle e ligue-o só com Home, sem "
+    "segurar A, B, X ou Y. Ou conecte o cabo USB.":
+        "To edit settings, return to XInput: turn the controller off and back on with Home alone, "
+        "without holding A, B, X or Y. Or connect the USB cable.",
     "Não é possível selecionar um perfil no DInput sem fio.": "Profile selection is unavailable in wireless DInput.",
     "Não é possível editar as configurações no DInput sem fio.": "Settings cannot be edited in wireless DInput.",
     "Não é possível ler nem restaurar backups no DInput sem fio.": "Wireless DInput cannot back up or restore settings.",

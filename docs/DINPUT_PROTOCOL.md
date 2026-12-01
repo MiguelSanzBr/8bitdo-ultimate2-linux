@@ -56,8 +56,6 @@ profile write, or mode switch was used in this experiment.
 
 The most useful next evidence would be an **existing** descriptor dump and a trace of Ultimate Software V2 reading profiles from this exact model in DInput. Identify the firmware, bus, interface and report IDs, including any separate receiver interface. Check whether the device stays in DInput through the read, whether replies contain a complete record, and whether a known DInput slot name or mapping matches. A descriptor alone establishes report shapes, not their meaning. Until then, a saved cable backup can be inspected offline as a cable snapshot; it should not be presented as a live DInput read.
 
-This review used published sources and repository files only. No controller was opened or queried.
-
 ### Receiver observation on the test machine
 
 With the controller awake in DInput, `lsusb -v -d 2dc8:6012` showed one HID
