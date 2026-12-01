@@ -62,7 +62,8 @@ class PadInput:
     def _read_pad(self):
         """Background thread: follow the real controller's buttons/axes; reconnects every second."""
         while not self._closing:
-            raw_node = discovery.find_dinput_wireless()
+            # only in preview: another 8BitDo pad being configured keeps its own live view
+            raw_node = self.preview_only and discovery.find_dinput_wireless()
             if raw_node:
                 self._read_dinput(raw_node)
                 time.sleep(1)
@@ -111,7 +112,7 @@ class PadInput:
             return
         initial = True
         try:
-            while not self._closing:
+            while self.preview_only and not self._closing:
                 if not select.select([fd], [], [], 0.25)[0]:
                     continue
                 try:

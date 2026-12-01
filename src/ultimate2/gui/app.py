@@ -244,8 +244,8 @@ class App(Pages, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
                  bg="#3a1d1d", fg=DANGER, font=theme.font(9, "bold"), anchor="w", justify="left",
                   wraplength=int(900 * s)).pack(side="left", fill="x", expand=True)
         self.dinput_info, dinput_in = panel(self, s, fill="#2b2618", pady=10)
-        reconnect = _("Para editar as configurações, conecte o cabo USB. Para usar XInput sem fio, desligue o controle "
-                      "e pressione Home sem segurar A, B, X ou Y.")
+        reconnect = _("Para editar as configurações, volte ao XInput: desligue o controle e ligue-o só com Home, sem "
+                      "segurar A, B, X ou Y. Ou conecte o cabo USB.")
         tk.Label(dinput_in, text=_("O modo DInput sem fio permite testar os botões e analógicos, mas não permite ler "
                                    "nem gravar a configuração.") + " " + reconnect,
                  bg="#2b2618", fg=WARN, font=theme.font(9), anchor="w", justify="left",
