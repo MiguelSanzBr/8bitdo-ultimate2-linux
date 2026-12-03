@@ -26,6 +26,11 @@ KEYCODES = {0: "None", 0x1: "Start", 0x2: "L3", 0x4: "R3", 0x8: "Select", 0x10: 
             0x1000000: "TurboAuto", 0x2000000: "P1", 0x4000000: "P2", 0x40000000: "P4",
             0x08000001: "RS_Up", 0x08000002: "RS_Down", 0x08000004: "RS_Left", 0x08000008: "RS_Right",
             0x08000010: "LS_Up", 0x08000020: "LS_Down", 0x08000040: "LS_Left", 0x08000080: "LS_Right"}
+# outputs one button can send at the same time: single bits of KEYCODES, written "A+B" (in this order). Menu, Home,
+# turbo, P1..P5 and the stick directions are left out
+COMBO_KEYS = {n: next(c for c, v in KEYCODES.items() if v == n)
+              for n in ("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3", "Select", "Start",
+                        "Up", "Down", "Left", "Right")}
 FEATURES = {0x1: "invert_LS_X", 0x2: "invert_LS_Y", 0x4: "invert_RS_X", 0x8: "invert_RS_Y",
             0x10: "swap_sticks", 0x80: "swap_triggers", 0x100: "swap_LS_dpad", 0x8000: "trigger_rumble"}
 CRC_FIELD = (12, 16)     # byte range of crc_value
@@ -47,6 +52,26 @@ def _from_names(table, val):
         return val
     rev = {v: k for k, v in table.items()}
     return rev[val] if val in rev else int(val, 16)
+
+
+def combo_name(code):
+    """"A+B" for a code made only of two or more :data:`COMBO_KEYS` bits, else ``None``."""
+    names = [n for n, bit in COMBO_KEYS.items() if code & bit]
+    if len(names) > 1 and code == sum(COMBO_KEYS[n] for n in names):
+        return "+".join(names)
+    return None
+
+
+def _key_code(val):
+    if isinstance(val, str) and "+" in val:
+        parts = val.split("+")
+        if not all(x in COMBO_KEYS for x in parts):
+            raise ValueError(f"cannot combine {val!r}: only {' '.join(COMBO_KEYS)}")
+        code = 0
+        for x in parts:
+            code |= COMBO_KEYS[x]
+        return code
+    return _from_names(KEYCODES, val)
 
 
 def _common(f, s, buttons, map_size, macros=None, xrumble=None, name="str32", key="K"):
@@ -148,7 +173,7 @@ def _get(buf, off, kind):
     if kind == "F":
         return FLAGS.get(v, f"0x{v:08x}")
     if kind == "K":
-        return KEYCODES.get(v, f"0x{v:08x}")
+        return KEYCODES.get(v) or combo_name(v) or f"0x{v:08x}"
     if kind == "k":
         return KEYCODES_24G.get(v, f"0x{v:08x}")
     if kind == "M":
@@ -175,7 +200,7 @@ def _put(buf, off, kind, val):
         if kind == "F":
             v = _from_names(FLAGS, val)
         elif kind == "K":
-            v = _from_names(KEYCODES, val)
+            v = _key_code(val)
         elif kind == "k":
             v = _from_names(KEYCODES_24G, val)
         elif kind == "M":

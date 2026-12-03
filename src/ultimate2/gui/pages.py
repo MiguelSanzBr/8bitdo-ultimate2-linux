@@ -2,7 +2,8 @@
 import tkinter as tk
 
 from . import i18n, theme
-from .catalog import GYRO_KEYS, KEY_NAMES_FOR, LED_TARGETS, SECTIONS
+from .. import config
+from .catalog import COMBO_BUTTONS, GYRO_KEYS, KEY_NAMES_FOR, LED_TARGETS, SECTIONS
 from .drawing import rounded
 from .geometry import HEIGHT, HOME_OFFSET, WIDTH
 from .i18n import LANGS, _
@@ -54,15 +55,18 @@ class Pages:
         tk.Label(r, text=label, bg=parent["bg"], fg=FG, font=theme.font(10)).pack(side="left")
         Toggle(r, var, self.s).pack(side="right")
 
-    def chips(self, parent, var, options, cols):
+    def chips(self, parent, var, options, cols, pick=None, selected=None):
         """Grid of selectable chips bound to a variable (options: list of ``(value, label)``); returns ``(grid, trace)``
-        so a grid can be rebuilt."""
+        so a grid can be rebuilt. ``pick(value)`` replaces setting the variable on a click and
+        ``selected(current, value)`` says which chips are lit."""
+        pick = pick or var.set
+        selected = selected or (lambda current, value: str(current) == str(value))
         s = self.s
         grid = tk.Frame(parent, bg=parent["bg"])
         grid.pack(fill="x", pady=int(4 * s))
         labels = []
         for i, (value, text) in enumerate(options):
-            c = Pill(grid, text, s, cmd=lambda v=value: var.set(v), font=theme.font(9), radius=10, padx=10, pady=6)
+            c = Pill(grid, text, s, cmd=lambda v=value: pick(v), font=theme.font(9), radius=10, padx=10, pady=6)
             c.grid(row=i // cols, column=i % cols, sticky="ew", padx=int(3 * s), pady=int(3 * s))
             labels.append((value, c))
         for col in range(cols):
@@ -70,7 +74,7 @@ class Pages:
 
         def paint(*_):
             for value, c in labels:
-                on = str(var.get()) == str(value)
+                on = selected(var.get(), value)
                 c.set(fill=ACCENT if on else TILE_HI, fg=BG if on else FG)
         trace = var.trace_add("write", paint)
         paint()
@@ -126,6 +130,9 @@ class Pages:
         self.map_choice = tk.StringVar()
         self.map_choice.trace_add("write", lambda *_: self.v["keys"][self.sel_btn].get() != self.map_choice.get()
                                   and self.v["keys"][self.sel_btn].set(self.map_choice.get()))
+        self.map_combo = tk.BooleanVar()
+        self.combo_row = tk.Frame(right, bg=TILE)               # packed only for buttons that can combine
+        self.toggle(self.combo_row, _("Apertar vários ao mesmo tempo"), self.map_combo)
         self.map_chips = (tk.Frame(right, bg=TILE), None)
         self.map_chips[0].pack(fill="x")
         self.build_map_chips()
@@ -139,7 +146,19 @@ class Pages:
         for w in holder.winfo_children():
             w.destroy()
         self.map_chips = (holder, self.chips(holder, self.map_choice, [(k, self.display.get(k, k)) for k in
-                                                                       KEY_NAMES_FOR[self.model.key]], 4)[1])
+                                                                       KEY_NAMES_FOR[self.model.key]], 4,
+                                               pick=self.pick_function,
+                                               selected=lambda current, value: value in current.split("+"))[1])
+
+    def can_combine(self):
+        return self.sel_btn in COMBO_BUTTONS.get(self.model.key, ())
+
+    def pick_function(self, value):
+        """A click on a function: in combo mode it adds to (or removes from) the button's functions."""
+        if self.map_combo.get() and self.can_combine() and value in config.COMBO_KEYS:
+            parts = {x for x in self.map_choice.get().split("+") if x in config.COMBO_KEYS} ^ {value}
+            value = "+".join(x for x in config.COMBO_KEYS if x in parts) or "None"
+        self.map_choice.set(value)
 
     def map_help_text(self):
         if "P3" not in self.model.buttons:                # no L4/R4: only the back paddles
