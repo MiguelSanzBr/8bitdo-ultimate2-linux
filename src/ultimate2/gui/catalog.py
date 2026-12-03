@@ -38,3 +38,13 @@ KEY_NAMES_FOR = {"ultimate2": KEY_NAMES, "ultimate_bt": KEY_NAMES,
 LIVE_BITS = {"ultimate_bt": {0x2000: "A", 0x1000: "B", 0x10: "X", 0x20: "Y", 0x400: "LB", 0x800: "RB", 0x4000: "LT", 0x8000: "RT",
            0x8: "Select", 0x1: "Start", 0x20000: "Home", 0x10000: "Star", 0x2: "L3", 0x4: "R3",
            0x200: "Up", 0x100: "Down", 0x80: "Left", 0x40: "Right", 0x4000000: "P1", 0x2000000: "P2"}}
+
+
+# buttons the interface lets combine several functions, per model (empty: that model has no combo option)
+COMBO_BUTTONS = {"ultimate2": ("P1", "P2", "P3", "P4")}
+
+
+def is_combo(model_key, value):
+    """A stored combo ("A+B") of a model whose record uses the Ultimate 2 key codes: kept as it is."""
+    parts = str(value).split("+")
+    return model_key != "ultimate_24g" and len(parts) > 1 and all(x in config.COMBO_KEYS for x in parts)

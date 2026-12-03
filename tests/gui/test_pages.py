@@ -167,3 +167,70 @@ def test_refresh_slots_cases(app):
     assert slot_states(app) == ("pack", "pack")
     click(app, app.banner_btn)                              # "Editar o perfil ativo"
     assert app.slot == 1 and app.banner.winfo_manager() == ""
+
+
+# ---------------------------------------------------------------- button combos on the extra buttons
+def map_chip(app, text):
+    return next(w for w in walk(app.map_chips[0]) if isinstance(w, widgets.Pill) and w.text == text)
+
+
+def test_combo_toggle_shows_only_for_extra_buttons(eapp):
+    eapp.select_button("A")
+    assert eapp.combo_row.winfo_manager() == ""
+    eapp.select_button("P1")
+    assert eapp.combo_row.winfo_manager() == "pack"
+
+
+def test_combo_mode_adds_and_removes_functions(eapp):
+    eapp.select_button("P1")
+    eapp.map_combo.set(True)
+    for text in ("A", "B", "RB"):
+        click(eapp, map_chip(eapp, text))
+    assert eapp.v["keys"]["P1"].get() == "A+B+RB"
+    assert [map_chip(eapp, t).fill for t in ("A", "B", "X")] == [theme.ACCENT, theme.ACCENT, theme.TILE_HI]
+    assert "A + B + RB" in eapp.map_sub.cget("text")
+    for text in ("B", "A", "RB"):
+        click(eapp, map_chip(eapp, text))
+    assert eapp.v["keys"]["P1"].get() == "None"
+
+
+def test_combo_mode_replaces_with_a_function_that_cannot_combine(eapp):
+    eapp.select_button("P1")
+    eapp.map_combo.set(True)
+    click(eapp, map_chip(eapp, "A"))
+    click(eapp, map_chip(eapp, "Home"))
+    assert eapp.v["keys"]["P1"].get() == "Home"
+
+
+def test_without_combo_mode_a_click_replaces(eapp):
+    eapp.select_button("P1")
+    click(eapp, map_chip(eapp, "A"))
+    click(eapp, map_chip(eapp, "B"))
+    assert eapp.v["keys"]["P1"].get() == "B"
+
+
+def test_selecting_a_button_with_a_combo_turns_combo_mode_on(eapp):
+    eapp.v["keys"]["P2"].set("X+Y")
+    eapp.select_button("P2")
+    assert eapp.map_combo.get()
+    eapp.select_button("P1")
+    assert not eapp.map_combo.get()
+
+
+def test_saved_combo_survives_loading_and_gathering(mk):
+    app = mk(cfg_with(0, lambda s: s["mapping"].update(P1="A+B")))
+    assert app.v["keys"]["P1"].get() == "A+B"
+    app.gather()
+    assert app.doc["slots"][0]["mapping"]["P1"] == "A+B"
+
+
+def test_combo_lights_the_extra_button_only_when_all_are_pressed(eapp):
+    eapp.v["keys"]["P1"].set("A+B")
+    eapp.show("buttons")
+    parts, mode = eapp.ctrl[eapp.map_canvas]
+    eapp.pad_down = {"A"}
+    eapp.style(eapp.map_canvas, parts, mode, 0)
+    assert parts["P1"]["st"][0] != theme.ACCENT
+    eapp.pad_down = {"A", "B"}
+    eapp.style(eapp.map_canvas, parts, mode, 0)
+    assert parts["P1"]["st"][0] == theme.ACCENT

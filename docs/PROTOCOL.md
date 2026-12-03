@@ -115,6 +115,10 @@ they have no code of their own: they report the function they are mapped to.
 | `0x80` | Left | `0x10000` | Menu | `0x40000000` | P4 |
 | `0x100` | Down | `0x20000` | Home | `0x080000xx` | stick directions |
 
+The face, shoulder, stick-click, Select/Start and d-pad codes are single bits, so this tool writes several outputs
+as their OR (`A+B` = `0x3000`). Confirmed on a real Ultimate 2
+(firmware 1.08, over the 2.4G receiver): PR set to `A+B` presses both. Other combinations have not been tried.
+
 `0` means disabled. Stick directions: RS Up/Down/Left/Right = `0x08000001/02/04/08`, LS = `0x08000010/20/40/80`.
 
 ### Feature bits
