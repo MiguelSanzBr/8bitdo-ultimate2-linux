@@ -4,7 +4,7 @@ import json
 import struct
 import sys
 
-from . import battery, config, device, discovery, keepalive, models
+from . import battery, config, device, discovery, keepalive, macros, models
 from .mensagens import tr
 from .protocol import PID_BT_XINPUT, PIDS, THEMES, VID
 
@@ -22,6 +22,11 @@ def parser():
     sub.add_parser("info", help=tr("firmware version and active slot"))
     p = sub.add_parser("dump", help=tr("read config as JSON"))
     p.add_argument("-o", "--output")
+    p = sub.add_parser("macros", help=tr("read the macros and their steps as JSON (Ultimate 2)"))
+    p.add_argument("-o", "--output")
+    p = sub.add_parser("apply-macros", help=tr("write the macros of a JSON file, as macros reads them (Ultimate 2)"))
+    p.add_argument("file")
+    p.add_argument("-n", "--dry-run", action="store_true")
     p = sub.add_parser("apply", help=tr("write edited JSON back"))
     p.add_argument("file")
     p.add_argument("-n", "--dry-run", action="store_true")
@@ -117,12 +122,14 @@ def _run(a, dev):
         if pad:                                    # 2.4G: the controller behind the dongle
             out(f"controller  firmware {pad['firmware'] / 100:.2f}, battery {pad['battery']}%, colorway {pad['edition']}")
     elif a.cmd == "dump":
-        text = json.dumps(config.decode(dev.read_config(), layout), indent=2, ensure_ascii=False)
-        if a.output:
-            with open(a.output, "w") as f:
-                f.write(text + "\n")
+        _emit(config.decode(dev.read_config(), layout), a.output)
+    elif a.cmd in ("macros", "apply-macros"):
+        if not dev.model.macro_steps:
+            fail("this controller keeps its macros in the config record: see u2ctl dump")
+        if a.cmd == "macros":
+            _emit(macros.read_all(dev, config.decode(dev.read_config(), layout)), a.output)
         else:
-            print(text)                            # JSON: not translated
+            _apply_macros(a, dev)
     elif a.cmd in ("apply", "new-slot"):
         cur = dev.read_config()
         if a.cmd == "apply":
@@ -160,3 +167,42 @@ def _run(a, dev):
         if not config.same(data, dev.read_config(), layout):
             fail("verify failed: controller config differs from the backup")
         out("restored")
+
+
+def _emit(doc, path):
+    """``doc`` as JSON (not translated) on stdout, or in the file ``path``."""
+    text = json.dumps(doc, indent=2, ensure_ascii=False)
+    if path:
+        with open(path, "w") as f:
+            f.write(text + "\n")
+    else:
+        print(text)
+
+
+def _apply_macros(a, dev):
+    """Write the macros of ``a.file`` (steps, then their records in the config) and read both back."""
+    cur = dev.read_config()
+    doc = config.decode(cur)
+    try:
+        with open(a.file) as f:
+            jobs = macros.plan(doc, json.load(f))
+    except ValueError as e:                       # also a file that is not JSON
+        fail(f"{a.file}: {e}")
+    new, changed = config.encode(doc, cur)
+    out("changed:")
+    for s, i, steps in jobs:
+        out(f"  slot {s} macro {i}: {len(steps) // macros.STEP.size} steps")
+    for line in changed:
+        print("  " + line)
+    if a.dry_run:
+        return
+    mode = doc["gamepad_mode"]
+    for s, i, steps in jobs:
+        dev.write_macro(mode, s, i, steps)
+        if dev.read_macro(mode, s, i, len(steps)) != steps:
+            fail(f"verify failed: the steps of slot {s} macro {i} differ from what was written")
+    if changed:
+        dev.write_config(new)
+        if not config.same(new, dev.read_config()):
+            fail("verify failed: controller config differs from what was written")
+    out("saved and verified")

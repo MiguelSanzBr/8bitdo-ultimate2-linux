@@ -23,6 +23,8 @@ class Model:
     whole_writes: bool = False       # always save the whole record (its app never writes a part of it)
     leds: bool = True
     gyro: bool = True
+    macro_steps: bool = True         # macro steps live in flash apart from the record (CMD_MACRO_*); else the record
+                                     # holds them (button_macros, 18 steps)
     xinput_rumble: bool = True
     pad_status: bool = True          # a 2.4G dongle can report the controller behind it
     header_crc: bool = True          # requests carry the CRC of their data (else that u16 is 0: a u32 length)
@@ -40,13 +42,14 @@ ULTIMATE2 = Model("ultimate2", "Ultimate 2 Wireless", "Ultimate 2", protocol.CFG
 ULTIMATE_BT = Model("ultimate_bt", "Ultimate Bluetooth", "Ultimate Bluetooth", protocol.CFG_SIZE_BT,
                     protocol.COMMIT_KEY_BT, tuple(config.BUTTONS_BT), prefixed=True, session=True,
                     info_by_version=True, knock="rumble", live_by_query=True, whole_writes=True, leds=False, gyro=False,
-                    xinput_rumble=False, pad_status=False)
+                    macro_steps=False, xinput_rumble=False, pad_status=False)
 # its sibling, the Ultimate 2.4G: same record size and commit key, but no CRC in the request header, no CMD_REPORT
 # and its own record details (see docs/ULTIMATE_24G.md)
 ULTIMATE_24G = Model("ultimate_24g", "Ultimate 2.4G", "Ultimate 2.4G", protocol.CFG_SIZE_BT, protocol.COMMIT_KEY_BT,
                      tuple(config.BUTTONS_BT), prefixed=True, info_by_version=True, knock="usb", whole_writes=True,
-                     leds=False, gyro=False, xinput_rumble=False, pad_status=False, header_crc=False, reports=False,
-                     colorway=False, echo_offset=True, own_slot=True, save_wait=4.0, layout="ultimate_24g")
+                     leds=False, gyro=False, macro_steps=False, xinput_rumble=False, pad_status=False,
+                     header_crc=False, reports=False, colorway=False, echo_offset=True, own_slot=True, save_wait=4.0,
+                     layout="ultimate_24g")
 MODELS = (ULTIMATE2, ULTIMATE_BT, ULTIMATE_24G)
 
 

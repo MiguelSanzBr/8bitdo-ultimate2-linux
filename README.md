@@ -27,6 +27,7 @@ for Windows/macOS. It talks to the controller directly over `/dev/hidraw`. You g
 | Rumble strength, gyro (6-axis) mapping | ✓ | ✓ |
 | LED rings: active theme (dynamic / hotwheel / custom / off), colours, speed, per-LED colours | ✓ | ✓ |
 | Backup / restore of the whole configuration | ✓ | ✓ |
+| Macros: read and write their steps, as JSON (Ultimate 2) | ✓ | |
 | Live view of the buttons you press, sticks and triggers | | ✓ |
 | Auto-save (changes are written ~0.4 s later and verified) | | ✓ |
 | Interface in English or Brazilian Portuguese (system language; changeable in `u2gui`) | ✓ | ✓ |
@@ -165,10 +166,33 @@ u2ctl dump -o cfg.json           # configuration as JSON
 u2ctl apply cfg.json -n          # show what would change
 u2ctl apply cfg.json             # write, save to flash, verify
 u2ctl theme hotwheel             # active LED theme: dynamic | hotwheel | custom | off
+u2ctl macros -o macros.json      # macros and their steps as JSON (Ultimate 2)
+u2ctl apply-macros macros.json   # write them (-n: show what would change)
 u2ctl restore orig.bin           # undo everything
 ```
 
 `apply` only writes the fields you changed; every other byte is kept exactly as read from the controller.
+
+### Macros
+
+Each slot of a custom profile has four macros (`macro` 0-3). `u2ctl macros` lists those bound to a button, and
+`u2ctl apply-macros` writes the ones in the file it is given (others are left alone; empty `steps` delete one):
+
+```json
+[{"slot": 0, "macro": 0, "name": "Combo", "trigger": "P1", "cycles": 1, "interval_ms": 0,
+  "steps": [{"ms": 80, "buttons": ["Down"]}, {"ms": 80, "buttons": ["Down", "Right"]},
+            {"ms": 120, "buttons": ["A", "RT"], "ls": [127, 0]}]}]
+```
+
+`trigger` is the button that plays it (`A B X Y Up Down Left Right LB RB LT RT L3 R3 Select Start Menu P1..P5`;
+`P1` = PR, `P2` = PL, `P3` = L4, `P4` = R4). Each step lasts `ms` and holds `buttons` (`A B X Y LB RB LT RT L3 R3
+Select Start Up Down Left Right`; LT and RT fully pressed) and the sticks `ls`/`rs` `[x, y]`, 0-255 (127 centred,
+0 left/up), centred when left out. `cycles` 1 plays it once, n plays it n times with `interval_ms` between them, and
+`"loop"` repeats it until you press its button again. At most 200 steps. Macros
+belong to the controller's current mode (XInput over USB or the 2.4G receiver).
+
+`u2ctl backup` keeps the config record, which holds the macros' names and buttons but not their steps: save those with
+`u2ctl macros -o macros.json` and put them back with `u2ctl apply-macros macros.json`.
 
 ### JSON fields
 
@@ -217,7 +241,7 @@ Further reading:
 
 ## Not implemented yet
 
-Macro step data, firmware updates, dongle pairing, and confirming which edition numbers map to which colourways
+A macro editor in `u2gui`, firmware updates, dongle pairing, and confirming which edition numbers map to which colourways
 (only edition 3, the lilac model, is known).
 
 ## License
@@ -243,4 +267,6 @@ de LEDs com roda de cores.
 - **Idioma**: a interface está disponível em inglês e português do Brasil. Ela segue o idioma do sistema e dá para
   trocar no seletor ao lado do Backup ou na página Perfil (a janela reinicia no novo idioma).
 - **Backup**: `u2ctl backup arquivo.bin` / `u2ctl restore arquivo.bin`.
+- **Macros**: `u2ctl macros -o macros.json` lê as macros e os passos; `u2ctl apply-macros macros.json` grava (veja
+  *Macros* acima).
 - Sem vínculo com a 8BitDo. O protocolo foi obtido por engenharia reversa para interoperabilidade.

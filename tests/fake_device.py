@@ -28,6 +28,7 @@ class FakeController:
         self.saves = 0             # Ultimate 2.4G: its firmware stores a save counter in crc_value
         self.stale = 0             # Ultimate 2.4G: precede the next N read/write answers with one for another offset
         self.live = bytes.fromhex("00000020 7f80807f 0000 0000")   # its config-mode live state (idle)
+        self.macro_flash = {}      # Ultimate 2: (gamepad_mode, slot) -> the four macros' steps (see macros())
         self.host, self._dev = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         self._t = threading.Thread(target=self._serve, daemon=True)
         self._t.start()
@@ -53,6 +54,10 @@ class FakeController:
     def close(self):
         self._dev.close()
         self.host.close()
+
+    def macros(self, mode, slot):
+        """The macro flash of ``slot`` for ``gamepad_mode`` ``mode``: four 4 KB areas, erased (0xFF) at first."""
+        return self.macro_flash.setdefault((mode, slot), bytearray(b"\xff" * 4 * u.MACRO_AREA))
 
     # ---- firmware side
     def _reply(self, cmd, data=b"", length=None, total=0, offset=0):
@@ -114,6 +119,17 @@ class FakeController:
             elif cmd == u.CMD_WRITE:
                 self.pending[off:off + length] = data
                 self._reply(cmd, length=length, total=total, offset=off)
+            elif cmd == u.CMD_MACRO_READ:
+                self._reply(cmd, bytes(self.macros(sub >> 8, sub & 0xFF)[off:off + min(length, u.MACRO_CHUNK)]),
+                            total=total, offset=off)
+            elif cmd == u.CMD_MACRO_WRITE:     # flash: a write only clears bits, an erase sets them back
+                area = self.macros(sub >> 8, sub & 0xFF)
+                area[off:off + length] = bytes(x & y for x, y in zip(area[off:off + length], data))
+                self._reply(cmd, length=length, total=total, offset=off)
+            elif cmd == u.CMD_MACRO_ERASE:     # its size sits where len and CRC go (a u32)
+                size = struct.unpack_from("<I", pkt, 6)[0]
+                self.macros(sub >> 8, sub & 0xFF)[off:off + size] = b"\xff" * size
+                self._reply(cmd)
             elif cmd == u.CMD_COMMIT:
                 if sub != (u.COMMIT_KEY_BT if self.bt else u.COMMIT_KEY):
                     continue                    # wrong key: stays in RAM, no answer (like the real pad)
