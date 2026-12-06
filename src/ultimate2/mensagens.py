@@ -16,6 +16,9 @@ EXACT = {
     "list detected devices": "lista os controles detectados",
     "firmware version and active slot": "versão do firmware e perfil ativo",
     "read config as JSON": "lê a configuração em JSON",
+    "read the macros and their steps as JSON (Ultimate 2)": "lê as macros e os passos delas em JSON (Ultimate 2)",
+    "write the macros of a JSON file, as macros reads them (Ultimate 2)":
+        "grava as macros de um arquivo JSON, no formato que macros lê (Ultimate 2)",
     "write edited JSON back": "grava de volta um JSON editado",
     "turn slot 0-2 into a custom profile with app defaults": "cria no perfil 0-2 um perfil com os padrões do app",
     "show or set the active LED theme": "mostra ou muda o tema de LED ativo",
@@ -50,6 +53,8 @@ EXACT = {
     "verify failed: controller config differs from what was written":
         "verificação falhou: a configuração do controle difere do que foi gravado",
     "this controller has no LED themes": "este controle não tem temas de LED",
+    "this controller keeps its macros in the config record: see u2ctl dump":
+        "este controle guarda as macros na própria configuração: veja u2ctl dump",
     "verify failed: controller config differs from the backup":
         "verificação falhou: a configuração do controle difere do backup",
     "restored": "restaurado",
@@ -65,6 +70,7 @@ EXACT = {
     "no 8BitDo config interface found (is the controller plugged in / paired?)":
         "nenhum controle 8BitDo configurável encontrado (ele está conectado?)",
     "controller did not confirm the save": "o controle não confirmou a gravação",
+    "controller did not confirm erasing the macro": "o controle não confirmou que apagou a macro",
     "controller did not confirm the LED theme": "o controle não confirmou o tema de LED",
 }
 
@@ -90,6 +96,9 @@ PATTERNS = [(re.compile(rx), pt) for rx, pt in (
      "não foi possível pôr o {0} no modo de configuração por {1} ({2})"),
     (r"^permission denied on (.+): install udev/70-8bitdo-u2.rules \(see README\)$",
      "sem permissão em {0}: instale a regra udev/70-8bitdo-u2.rules (veja o README)"),
+    (r"^  slot (\d) macro (\d): (\d+) steps$", "  perfil {0} macro {1}: {2} passos"),
+    (r"^verify failed: the steps of slot (\d) macro (\d) differ from what was written$",
+     "verificação falhou: os passos do perfil {0} macro {1} diferem do que foi gravado"),
     (r"^read failed at offset (\d+)$", "a leitura falhou na posição {0}"),
     (r"^write failed at offset (\d+)$", "a gravação falhou na posição {0}"),
 )]

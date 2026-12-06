@@ -2,6 +2,13 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+* Macros on the Ultimate 2 (#20): `u2ctl macros` reads them with their steps as JSON and `u2ctl apply-macros` writes
+  them. The steps live in flash apart from the config record; their commands and layout, reverse-engineered from the
+  app and `8BitDoAdvance.dll`, are in `docs/PROTOCOL.md`.
+* Tests can no longer open a real device node, even after `monkeypatch.undo()`.
+
 ## 0.1.0-beta.8 — 2026-10-22
 
 * Support for the **8BitDo Ultimate 2.4G Wireless Controller** (Xbox layout, X / D switch), over a USB cable or its
