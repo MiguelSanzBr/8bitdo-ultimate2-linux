@@ -71,6 +71,11 @@
     <category>HardwareSettings</category>
   </categories>
   <releases>
+    <release version="0.1.0-beta.9" date="2026-12-16" type="development">
+      <description>
+        <p>Macros on the Ultimate 2 (u2ctl and a Macros page in u2gui), several buttons at once on the extra buttons, a wireless DInput preview, and the AppImage starts again.</p>
+      </description>
+    </release>
     <release version="0.1.0-beta.8" date="2026-10-22" type="development">
       <description>
         <p>Support for the Ultimate 2.4G controller (cable and receiver), u2ctl in Brazilian Portuguese, jscal remaps in the live view.</p>
