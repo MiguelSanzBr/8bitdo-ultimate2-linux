@@ -197,7 +197,7 @@ def _apply_macros(a, dev):
             jobs = macros.plan(doc, json.load(f))
     except ValueError as e:                       # also a file that is not JSON
         fail(f"{a.file}: {e}")
-    new, changed = config.encode(doc, cur)
+    changed = config.encode(doc, cur)[1]
     out("changed:")
     for s, i, steps in jobs:
         out(f"  slot {s} macro {i}: {len(steps) // macros.STEP.size} steps")
@@ -205,22 +205,8 @@ def _apply_macros(a, dev):
         print("  " + line)
     if a.dry_run:
         return
-    # An old record left over a cut-off write would play erased flash (0xFF: every button held): hide it first.
-    off = config.decode(cur)
-    for s, i, _steps in jobs:
-        off["slots"][s]["macros"]["records"][i]["max_steps"] = 0
-    off, hidden = config.encode(off, cur)
-    if hidden:
-        dev.write_config(off)
-        if not config.same(off, dev.read_config()):
-            fail("verify failed: controller config differs from what was written")
-    mode = doc["gamepad_mode"]
-    for s, i, steps in jobs:
-        dev.write_macro(mode, s, i, steps)
-        if dev.read_macro(mode, s, i, len(steps)) != steps:
-            fail(f"verify failed: the steps of slot {s} macro {i} differ from what was written")
-    if changed or hidden:
-        dev.write_config(new)
-        if not config.same(new, dev.read_config()):
-            fail("verify failed: controller config differs from what was written")
+    try:
+        macros.write(dev, cur, doc, jobs)
+    except IOError as e:
+        fail(str(e))
     out("saved and verified")

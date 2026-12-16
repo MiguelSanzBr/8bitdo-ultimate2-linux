@@ -7,6 +7,7 @@ trigger key, cycles, interval and how many steps. The steps themselves are read 
 """
 import struct
 
+from . import config
 from .config import KEYCODES
 from .protocol import MACRO_AREA
 
@@ -131,3 +132,29 @@ def plan(doc, entries):
         # the firmware only plays macros 0 to total_cnt - 1 (macro 3 under a count of 2 never played)
         doc["slots"][s]["macros"]["total_cnt"] = max((i + 1 for i, _k in used), default=0)
     return jobs
+
+
+def write(dev, cur, doc, jobs):
+    """Write to ``dev`` the steps of ``jobs`` (:func:`plan` on ``doc``, which was decoded from ``cur``, the record the
+    controller holds), then ``doc`` itself, reading each back. Returns the record written; raises ``IOError`` when a
+    read-back differs."""
+    # An old record left over a cut-off write would play erased flash (0xFF: every button held): hide it first.
+    off = config.decode(cur)
+    for s, i, _steps in jobs:
+        off["slots"][s]["macros"]["records"][i]["max_steps"] = 0
+    off, hidden = config.encode(off, cur)
+    if hidden:
+        dev.write_config(off)
+        if not config.same(off, dev.read_config()):
+            raise IOError("verify failed: controller config differs from what was written")
+    mode = doc["gamepad_mode"]
+    for s, i, steps in jobs:
+        dev.write_macro(mode, s, i, steps)
+        if dev.read_macro(mode, s, i, len(steps)) != steps:
+            raise IOError(f"verify failed: the steps of slot {s} macro {i} differ from what was written")
+    new, changed = config.encode(doc, cur)
+    if changed or hidden:
+        dev.write_config(new)
+        if not config.same(new, dev.read_config()):
+            raise IOError("verify failed: controller config differs from what was written")
+    return new

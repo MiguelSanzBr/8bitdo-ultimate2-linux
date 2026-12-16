@@ -1,0 +1,171 @@
+"""Macros page: reading the macros of each profile, editing them and their steps, and writing them to the flash."""
+from ultimate2 import config, macros, models
+from ultimate2.gui import macro_page
+
+from .conftest import BACKUP, cfg_with, click, pump
+
+STEP = dict(ms=150, buttons=["A"], ls=[127, 127], rs=[127, 127])
+
+
+def with_macro(slot=0, index=1, trigger="0x00002000", steps=1, name="Combo"):
+    """Config bytes whose ``slot`` holds one macro record (its steps go in the fake's flash separately)."""
+    def edit(s):
+        s["macros"]["records"][index].update(name=name, key_map=trigger, max_steps=steps, cycles_num=2,
+                                             interval_ms=40, offset=index * 4096)
+    return cfg_with(slot, edit)
+
+
+def opened(mk, fake, cfg=BACKUP):
+    a = mk(cfg)
+    a.show("macros")
+    pump(a)
+    return a
+
+
+def tab_texts(a):
+    return [b.text for b in a.macro_tabs]
+
+
+def test_opening_the_page_reads_the_macros(mk, fake):
+    fake.macros(3, 0)[4096:4106] = macros.encode_steps([STEP])
+    a = opened(mk, fake, with_macro())
+    assert a.macro_data[(0, 1)] == dict(name="Combo", trigger="A", cycles=2, interval_ms=40, steps=[STEP])
+    assert tab_texts(a) == ["Macro 1", "Macro 2 · Combo", "Macro 3", "Macro 4"]
+    assert "vazia" in a.macro_note.cget("text")                      # macro 1 has nothing
+    a.select_macro(1)
+    assert a.mv["name"].get() == "Combo" and a.mv["trigger"].get() == "A" and a.mv["cycles"].get() == "2"
+    assert a.step_list.get(0).split() == ["1.", "150", "ms", "A"] and a.mv["buttons"].get() == "A"
+    assert not a.macro_save.enabled and a.status.cget("text") == "Macros lidas do controle."
+    a.show("home")
+    a.show("macros")                                     # already read: no second read
+    assert not a.busy
+
+
+def test_create_edit_and_write_a_macro(mk, fake, fast):
+    a = opened(mk, fake)
+    assert a.doc["slots"][0]["flag"] != "enabled"
+    a.add_step()                                         # an empty macro: its first step, bound to a free extra
+    assert a.macro_data[(0, 0)]["steps"] == [dict(ms=100, buttons=[])] and a.mv["trigger"].get() == "P1"
+    a.toggle_step_button("B")
+    a.toggle_step_button("A")
+    a.mv["ms"].set(150)
+    a.add_step()
+    a.toggle_step_button("X")
+    a.mv["name"].set("Pulo")
+    a.mv["cycles"].set("loop")
+    a.mv["interval_ms"].set(80)
+    a.changed()                                          # a pending profile save goes out with the macros
+    assert a._save_job
+    assert tab_texts(a)[0] == "Macro 1 · Pulo *" and "não gravadas" in a.macro_note.cget("text")
+    assert a.macro_save.enabled
+    a.save_macros()
+    pump(a)
+    assert a._save_job is None and not a.macro_dirty and a.status.cget("text").startswith("✓ Macros gravadas")
+    rec = config.decode(bytes(fake.cfg))["slots"][0]
+    assert rec["flag"] == "enabled"                      # the macro made the profile a custom one
+    assert rec["macros"]["records"][0]["name"] == "Pulo" and rec["macros"]["total_cnt"] == 1
+    got = macros.decode_steps(fake.macros(3, 0)[:20])
+    assert [(st["ms"], set(st["buttons"])) for st in got] == [(150, {"A", "B"}), (100, {"X"})]
+    assert a.base == bytes(fake.cfg)
+    a.save_macros()                                      # nothing changed: nothing to write
+    assert not a.busy
+
+
+def test_delete_a_macro(mk, fake):
+    fake.macros(3, 0)[4096:4106] = macros.encode_steps([STEP])
+    a = opened(mk, fake, with_macro())
+    a.select_macro(0)
+    a.delete_macro()                                     # nothing there: no change
+    assert not a.macro_dirty
+    a.select_macro(1)
+    a.delete_macro()
+    assert a.macro_data[(0, 1)]["steps"] == [] and tab_texts(a)[1] == "Macro 2 *"
+    a.save_macros()
+    pump(a)
+    assert a.macro_data[(0, 1)] is None
+    assert config.decode(bytes(fake.cfg))["slots"][0]["macros"]["records"][1]["max_steps"] == 0
+
+
+def test_step_editing(mk, fake, monkeypatch):
+    a = opened(mk, fake)
+    a.add_step()
+    a.toggle_step_button("A")
+    a.dup_step()
+    a.toggle_step_button("A")
+    a.toggle_step_button("Y")
+    steps = a.macro_data[(0, 0)]["steps"]
+    assert [s["buttons"] for s in steps] == [["A"], ["Y"]] and a.step_idx == 1
+    a.move_step(1)                                       # already last
+    a.move_step(-1)
+    assert [s["buttons"] for s in steps] == [["Y"], ["A"]] and a.step_idx == 0
+    a.move_step(-1)                                      # already first
+    a.step_list.selection_clear(0, "end")
+    a.step_list.selection_set(1)
+    click(a, a.step_list, "<<ListboxSelect>>")
+    assert a.step_idx == 1 and a.mv["buttons"].get() == "A"
+    a.del_step()
+    a.del_step()                                         # the last step: the macro keeps an empty one
+    assert steps == [dict(ms=100, buttons=[])] and a.step_idx == 0
+    monkeypatch.setattr(macros, "APP_MAX_STEPS", 1)
+    a.add_step()
+    a.dup_step()
+    assert len(steps) == 1
+
+
+def test_changes_while_nothing_is_read_are_ignored(mk, fake):
+    a = mk(BACKUP)
+    assert a.macro_data is None
+    a.mv["name"].set("x")
+    a.mv["ms"].set(300)
+    a.add_step()
+    a.delete_macro()
+    assert a.macro_data is None and not a.macro_dirty
+    assert "Lendo as macros" in a.macro_note.cget("text")
+
+
+def test_two_macros_on_one_button_are_refused(mk, fake, dlg):
+    a = opened(mk, fake)
+    a.add_step()
+    a.select_macro(1)
+    a.add_step()
+    a.mv["trigger"].set("P1")
+    a.save_macros()
+    assert "usam o mesmo botão" in dlg.errors[-1][1] and not a.busy
+
+
+def test_a_macro_the_controller_cannot_play_is_refused(mk, fake, dlg):
+    a = opened(mk, fake)
+    a.add_step()
+    a.mv["name"].set("😀" * 16)                          # 16 characters, 64 bytes of UTF-16: too long
+    a.save_macros()
+    assert "name must be text" in dlg.errors[-1][1] and not a.busy
+
+
+def test_only_in_xinput_and_on_the_ultimate_2(mk, fake, monkeypatch):
+    a = opened(mk, fake, cfg_with(0, mode=0))
+    assert a.macro_data is None and "modo XInput" in a.macro_note.cget("text")
+    a.save_macros()
+    assert not a.busy
+    monkeypatch.setattr(a, "model", models.ULTIMATE_BT)
+    a.refresh_macros()
+    assert a.macro_note.cget("text") == "Este controle não tem macros editáveis aqui."
+
+
+def test_a_reread_keeps_unwritten_edits_and_a_restore_drops_them(mk, fake, dlg, tmp_path):
+    a = opened(mk, fake)
+    a.add_step()
+    a.read_device()                                      # a controller back from sleep
+    pump(a)
+    assert a.macro_dirty and a.macro_data[(0, 0)]["steps"]
+    path = tmp_path / "b.bin"
+    path.write_bytes(BACKUP)
+    dlg.open = str(path)
+    a.restore()
+    pump(a)
+    pump(a, lambda: not a.busy and a.macro_data is not None)        # the re-read queued behind the restore
+    assert not a.macro_dirty and a.macro_data[(0, 0)] is None
+
+
+def test_trigger_and_button_lists_cover_the_firmware():
+    assert set(macro_page.TRIGGER_ORDER) == macros.TRIGGERS
+    assert set(macro_page.STEP_BUTTONS) == set(macros.BUTTONS.values())

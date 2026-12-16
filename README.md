@@ -175,8 +175,8 @@ u2ctl restore orig.bin           # undo everything
 
 ### Macros
 
-Each slot of a custom profile has four macros (`macro` 0-3). For now both commands need the controller in XInput
-mode, the only one checked on hardware. `u2ctl macros` lists those bound to a button, and
+Each slot of a custom profile has four macros (`macro` 0-3). In `u2gui` they are on the **Macros** page. For now
+the page and both commands need the controller in XInput mode, the only one checked on hardware. `u2ctl macros` lists those bound to a button, and
 `u2ctl apply-macros` writes the ones in the file it is given (others are left alone; empty `steps` delete one):
 
 ```json
@@ -268,6 +268,6 @@ de LEDs com roda de cores.
 - **Idioma**: a interface está disponível em inglês e português do Brasil. Ela segue o idioma do sistema e dá para
   trocar no seletor ao lado do Backup ou na página Perfil (a janela reinicia no novo idioma).
 - **Backup**: `u2ctl backup arquivo.bin` / `u2ctl restore arquivo.bin`.
-- **Macros**: `u2ctl macros -o macros.json` lê as macros e os passos; `u2ctl apply-macros macros.json` grava (só no
+- **Macros**: na página **Macros** do `u2gui`, ou `u2ctl macros -o macros.json` lê as macros e os passos; `u2ctl apply-macros macros.json` grava (só no
   modo XInput por enquanto; veja *Macros* acima).
 - Sem vínculo com a 8BitDo. O protocolo foi obtido por engenharia reversa para interoperabilidade.

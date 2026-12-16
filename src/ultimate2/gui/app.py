@@ -15,6 +15,7 @@ from .controller import ControllerView
 from .editor import Editor
 from .i18n import _
 from .live_input import PadInput
+from .macro_page import MacroPage
 from .pages import Pages
 from .sync import DeviceSync
 from .theme import BG, DANGER, DEFAULT_SKIN, EDITION_SKINS, FG, MUTED, SKINS, TILE, WARN
@@ -40,7 +41,7 @@ def save_settings(data):
         pass                       # only a convenience (the interface language)
 
 
-class App(Pages, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
+class App(Pages, MacroPage, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
     """Main window. ``self.v`` holds one Tk variable per editable setting of the selected slot."""
 
     def __init__(self):
@@ -283,7 +284,8 @@ class App(Pages, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
             self.preview_tip.bind(widget, _("Não é possível ler nem restaurar backups no DInput sem fio.") + " " + reconnect)
         self.preview_tip.bind(self.home_canvas, _("Teste os botões e analógicos aqui.") + " " + reconnect)
         builders = {"buttons": self._p_buttons, "sticks": self._p_sticks, "triggers": self._p_triggers,
-                    "rumble": self._p_rumble, "gyro": self._p_gyro, "leds": self._p_leds, "profile": self._p_profile}
+                    "rumble": self._p_rumble, "gyro": self._p_gyro, "leds": self._p_leds, "macros": self._p_macros,
+                    "profile": self._p_profile}
         for title, key in SECTIONS:
             page = tk.Frame(body, bg=BG)
             top = tk.Frame(page, bg=BG, height=int(46 * s))

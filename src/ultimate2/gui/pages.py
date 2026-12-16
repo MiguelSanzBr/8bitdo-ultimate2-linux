@@ -291,6 +291,8 @@ class Pages:
             page.pack_forget()
         self.pages[name].pack(fill="both", expand=True)
         self.page = name
+        if name == "macros" and self.macro_data is None:
+            self.read_macros()
 
     def select_slot(self, i, gather=True):
         if self.preview_only:
@@ -301,6 +303,7 @@ class Pages:
         if self.doc:
             self.load()
         self.refresh_slots()
+        self.refresh_macros()
 
     def refresh_slots(self):
         """Profile chips (● = active on the controller) and the 'not active' banner."""

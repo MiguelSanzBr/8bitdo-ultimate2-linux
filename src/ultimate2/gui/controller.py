@@ -239,6 +239,10 @@ class ControllerView:
             c.create_oval(P(x - 6, y - 6, x + 6, y + 6), **stroke)
             for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)):
                 c.create_line(P(x + dx * 9, y + dy * 9, x + dx * 13, y + dy * 13), width=w, **ink)
+        elif kind == "macros":                         # a play triangle before three steps
+            c.create_polygon(P(x - 14, y - 9, x - 4, y, x - 14, y + 9), fill="", **stroke)
+            for dy in (-8, 0, 8):
+                c.create_line(P(x + 1, y + dy, x + 14, y + dy), width=w, **ink)
         else:  # profile
             c.create_oval(P(x - 5, y - 13, x + 5, y - 3), **stroke)
             c.create_arc(P(x - 11, y - 1, x + 11, y + 21), start=0, extent=180, style="arc", **stroke)

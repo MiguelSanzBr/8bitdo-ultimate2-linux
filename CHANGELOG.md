@@ -7,6 +7,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 * Macros on the Ultimate 2 (#20): `u2ctl macros` reads them with their steps as JSON and `u2ctl apply-macros` writes
   them. The steps live in flash apart from the config record; their commands and layout, reverse-engineered from the
   app and `8BitDoAdvance.dll`, are in `docs/PROTOCOL.md`. Only in XInput mode, the one checked on hardware.
+* `u2gui` has a **Macros** page (Ultimate 2): the four macros of each profile, with their name, button, repeats and
+  steps (duration and buttons held), written to the controller with "Write to controller".
 * Tests can no longer open a real device node, even after `monkeypatch.undo()`.
 * Button combos (`A+B` on PR confirmed on an Ultimate 2, firmware 1.08, over the 2.4G receiver): L4, R4, PL and PR can send several buttons at
   once ("Press several at once" on the button page; `"A+B"` in `u2ctl dump`/`apply`). A stored combo is no longer
