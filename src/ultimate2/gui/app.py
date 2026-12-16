@@ -1,4 +1,5 @@
 """The ``u2gui`` main window: state, layout skeleton and the mixins that do the work."""
+import collections
 import json
 import os
 import sys
@@ -77,6 +78,8 @@ class App(Pages, MacroPage, ControllerView, Editor, DeviceSync, PadInput, tk.Tk)
         self.pad_down = set()    # buttons currently held on the real controller
         self.pad_axes = {}       # js axis number -> value
         self.press_t = {}        # button -> time of the last press (ripple animation)
+        self.pad_log = collections.deque(maxlen=64)   # (time, button, down) of the latest presses and releases
+        self.lit_until = {}      # button -> time it stays lit (an extra while its macro plays)
         self._remapped = set()
         self._closing = False
         self.conn = None         # connection badge state of the last successful read

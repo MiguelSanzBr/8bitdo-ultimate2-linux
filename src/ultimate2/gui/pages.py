@@ -55,10 +55,10 @@ class Pages:
         tk.Label(r, text=label, bg=parent["bg"], fg=FG, font=theme.font(10)).pack(side="left")
         Toggle(r, var, self.s).pack(side="right")
 
-    def chips(self, parent, var, options, cols, pick=None, selected=None):
+    def chips(self, parent, var, options, cols, pick=None, selected=None, gap=3, uniform=None):
         """Grid of selectable chips bound to a variable (options: list of ``(value, label)``); returns ``(grid, trace)``
         so a grid can be rebuilt. ``pick(value)`` replaces setting the variable on a click and
-        ``selected(current, value)`` says which chips are lit."""
+        ``selected(current, value)`` says which chips are lit. ``uniform``: every column as wide as the widest."""
         pick = pick or var.set
         selected = selected or (lambda current, value: str(current) == str(value))
         s = self.s
@@ -67,10 +67,10 @@ class Pages:
         labels = []
         for i, (value, text) in enumerate(options):
             c = Pill(grid, text, s, cmd=lambda v=value: pick(v), font=theme.font(9), radius=10, padx=10, pady=6)
-            c.grid(row=i // cols, column=i % cols, sticky="ew", padx=int(3 * s), pady=int(3 * s))
+            c.grid(row=i // cols, column=i % cols, sticky="ew", padx=int(gap * s), pady=int(gap * s))
             labels.append((value, c))
         for col in range(cols):
-            grid.columnconfigure(col, weight=1)
+            grid.columnconfigure(col, weight=1, uniform=uniform or "")
 
         def paint(*_):
             for value, c in labels:
@@ -92,6 +92,8 @@ class Pages:
                                      highlightthickness=0)
         self.home_canvas.pack()
         self.home_items = self.draw_controller(self.home_canvas, "home", ox=HOME_OFFSET)
+        self.macro_live = tk.Label(page, bg=BG, fg=ACCENT, font=theme.font(10, "bold"))   # "▶ Macro 1 · …" while one plays
+        self.macro_live.pack()
         self.home_hint = tk.Label(page, text=_("Aperte os botões do controle: eles acendem aqui."), bg=BG, fg=MUTED,
                                   font=theme.font(8))
         self.home_hint.pack()

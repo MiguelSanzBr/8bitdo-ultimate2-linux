@@ -22,6 +22,25 @@ XINPUT = 3          # the only gamepad_mode whose macro steps were checked on ha
 PROBE = {"P1": "Select+L3", "P2": "Select+R3", "P3": "Start+L3", "P4": "Start+R3"}
 
 
+def signature(m):
+    """How a playing macro shows up in the live input: ``(offset s, {button: hold s})`` of the buttons its first
+    pressing step pushes down (each held through the steps that keep it), or ``None`` (only pauses)."""
+    t, steps = 0, m["steps"]
+    for n, st in enumerate(steps):
+        if st["buttons"]:
+            holds = {}
+            for b in st["buttons"]:
+                held = 0
+                for later in steps[n:]:
+                    if b not in later["buttons"]:
+                        break
+                    held += later["ms"]
+                holds[b] = held / 1000
+            return t / 1000, holds
+        t += st["ms"]
+    return None
+
+
 def write_span(dev, old, new):
     """Write the bytes of record ``new`` that differ from ``old`` (what the controller holds) and verify them."""
     span = config.changed_span(old, new)
@@ -41,6 +60,7 @@ class MacroPage:
         self.macro_data, self.macro_dirty, self.macro_idx, self.step_idx = None, set(), 0, 0
         self._mloading = False
         self._probe = None          # the record written while "Press a button" waits, until the mapping is back
+        self._macro_seen, self.macro_live_until = 0, 0
         top = tk.Frame(p, bg=BG)
         top.pack(fill="x")
         self.macro_tabs = []
@@ -51,8 +71,8 @@ class MacroPage:
         self.macro_save = self.button(top, _("Gravar no controle"), self.save_macros, primary=True)
         self.macro_save.pack(side="right")
         self.button(top, _("Ler do controle"), self.read_macros).pack(side="right", padx=int(6 * s))
-        self.macro_note = tk.Label(p, bg=BG, fg=MUTED, font=theme.font(9), justify="left", anchor="w",
-                                   wraplength=int(900 * s))
+        self.macro_note = tk.Label(p, bg=BG, fg=MUTED, font=theme.font(9), justify="left", anchor="nw",
+                                   wraplength=int(900 * s), height=2)               # fixed: no layout jumps
         self.macro_note.pack(fill="x", pady=(int(6 * s), 0))
         cols = self.row(p)
         c = self.card(cols, _("Macro"), side="left")
@@ -68,8 +88,8 @@ class MacroPage:
         self.capture_btn = self.button(r, _("Aperte no controle…"), self.capture_trigger)
         self.capture_btn.pack(side="right", padx=int(6 * s))
         self.capture_btn.set(text=_("Pressionar botão"))
-        self.macro_summary = tk.Label(c, bg=TILE, fg=theme.ACCENT, font=theme.font(11, "bold"), anchor="w",
-                                      justify="left", wraplength=int(440 * s))
+        self.macro_summary = tk.Label(c, bg=TILE, fg=theme.ACCENT, font=theme.font(11, "bold"), anchor="nw",
+                                      justify="left", wraplength=int(440 * s), height=2)   # fixed: no layout jumps
         self.macro_summary.pack(fill="x", pady=(int(6 * s), int(4 * s)))
         r = self.row(c)
         tk.Label(r, text=_("Repetições"), bg=TILE, fg=MUTED, font=theme.font(9)).pack(side="left")
@@ -89,9 +109,14 @@ class MacroPage:
                           ("↑", lambda: self.move_step(-1)), ("↓", lambda: self.move_step(1))):
             self.button(r, text, cmd).pack(side="left", padx=(0, int(4 * s)), pady=int(6 * s))
         self.slider(c, _("Duração do passo"), self.mv["ms"], 10, 2000, lambda v: f"{v} ms")
-        tk.Label(c, text=_("Botões apertados neste passo"), bg=TILE, fg=MUTED, font=theme.font(9)).pack(anchor="w")
+        r = self.row(c)
+        tk.Label(r, text=_("Botões apertados neste passo"), bg=TILE, fg=MUTED, font=theme.font(9)).pack(side="left")
+        self.step_cap_btn = self.button(r, _("Aperte no controle…"), self.capture_step)
+        self.step_cap_btn.pack(side="right")
+        self.step_cap_btn.set(text=_("Pressionar botões"))
+        self._step_cap = None       # while "Press buttons" waits: {"t": start, "got": buttons seen}
         self.chips(c, self.mv["buttons"], [(b, b) for b in STEP_BUTTONS], 8, pick=self.toggle_step_button,
-                   selected=lambda current, value: value in current.split("+"))
+                   selected=lambda current, value: value in current.split("+"), gap=4, uniform="step")
         for k in ("name", "trigger", "cycles", "interval_ms"):
             self.mv[k].trace_add("write", lambda *_a: self.macro_field_changed())
         for k in ("ms", "buttons"):
@@ -278,6 +303,59 @@ class MacroPage:
         def done(_r):
             self._probe, self.base = None, real
         self.run(_("Restaurando os botões do perfil…"), lambda dev: write_span(dev, probe, real), done)
+
+    def capture_step(self):
+        """Wait up to 5 s for buttons held on the controller: once all are let go, they are the step's buttons."""
+        if self.macro_data is None or self._step_cap:
+            return
+        self._step_cap = {"t": time.time(), "got": set()}
+        self.step_cap_btn.set(text=_("Aperte no controle…"))
+        self._step_cap_poll(50)
+
+    def _step_cap_poll(self, left):
+        cap = self._step_cap
+        down = {b for b in list(self.pad_down) if b in STEP_BUTTONS}
+        cap["got"] |= down | {n for n, t in list(self.press_t.items()) if t > cap["t"] and n in STEP_BUTTONS}
+        if (not cap["got"] or down) and left > 0:
+            return self.after(100, lambda: self._step_cap_poll(left - 1))
+        self._step_cap = None
+        self.step_cap_btn.set(text=_("Pressionar botões"))
+        if cap["got"]:
+            self.mv["buttons"].set("+".join(b for b in STEP_BUTTONS if b in cap["got"]))
+            self.set_status("")
+        else:
+            self.set_status(_("Nenhum botão apertado."), True)
+
+    def watch_macros(self, now):
+        """Spot a macro of the active profile playing (its extra sends nothing of its own): the buttons of its
+        :func:`signature` step go down together and up after that step's time. Light its button meanwhile."""
+        if self.macro_live_until and now > self.macro_live_until:
+            self.macro_live.configure(text="")
+            self.macro_live_until = 0
+        if not self.macro_data or self.active_slot not in (0, 1, 2):
+            return
+        log = list(self.pad_log)
+        for (s, i), m in self.macro_data.items():
+            sig = m and m["steps"] and s == self.active_slot and signature(m)
+            if not sig:
+                continue
+            off, holds = sig
+            downs = {n: t for t, n, d in log if d and n in holds}      # the latest press and release of each
+            ups = {n: t for t, n, d in log if not d and n in holds}
+            if set(downs) != set(holds) or set(ups) != set(holds):
+                continue
+            t0 = min(downs.values())
+            if (t0 <= self._macro_seen or max(downs.values()) - t0 > .03
+                    or any(abs(ups[n] - downs[n] - h) > .05 for n, h in holds.items())):
+                continue
+            self._macro_seen = t0
+            once = sum(st["ms"] for st in m["steps"]) / 1000
+            end = t0 - off + once * (1 if m["cycles"] == "loop" else m["cycles"])
+            self.press_t[m["trigger"]] = now
+            self.lit_until[m["trigger"]] = end
+            trigger = DISPLAY.get(m["trigger"], m["trigger"])
+            self.macro_live.configure(text=f"▶ {_('Macro {}').format(i + 1)} · {m['name'] or trigger}  ({trigger})")
+            self.macro_live_until = end + 1
 
     def end_probe_now(self):
         """Window closing during a probe: put the mapping back right away, on this thread."""

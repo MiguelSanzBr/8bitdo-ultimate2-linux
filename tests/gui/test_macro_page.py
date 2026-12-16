@@ -321,3 +321,75 @@ def test_write_span_verifies(fake, monkeypatch):
             assert "verificação falhou" in str(e)
     finally:
         dev.close()
+
+
+def test_signature_is_the_first_pressing_step():
+    st = lambda ms, *b: dict(ms=ms, buttons=list(b))
+    assert macro_page.signature(dict(steps=[st(50), st(100, "A", "B"), st(80)])) == (.05, {"A": .1, "B": .1})
+    assert macro_page.signature(dict(steps=[st(50, "A"), st(60, "A", "B"), st(70, "X")])) == (0, {"A": .11})
+    assert macro_page.signature(dict(steps=[st(50)])) is None
+    assert macro_page.signature(dict(steps=[st(50, "A"), st(50, "A")])) == (0, {"A": .1})    # held to the end
+
+
+def test_a_playing_macro_lights_its_button_on_the_home_page(app):
+    m = dict(name="", trigger="P1", cycles=2, interval_ms=0, steps=[dict(ms=150, buttons=["A"]), dict(ms=100, buttons=["B"])])
+    app.watch_macros(100.0)                              # nothing read: nothing to spot
+    app.macro_data = {(s, i): None for s in range(3) for i in range(4)}
+    app.macro_data[(0, 0)] = m
+    app.macro_data[(1, 0)] = dict(m, trigger="P2")       # not the active profile
+    app.macro_data[(0, 1)] = dict(m, trigger="P3", steps=[dict(ms=100, buttons=[])])    # only a pause
+    app.active_slot = None
+    app.watch_macros(100.0)
+    app.active_slot = 0
+    app.pad_log.clear()
+    app.watch_macros(99.0)                               # nothing pressed yet
+    app.pad_log.extend([(100.0, "A", True), (100.3, "A", False)])     # held too long: a hand, not the macro
+    app.watch_macros(100.4)
+    assert "P1" not in app.lit_until and app.macro_live.cget("text") == ""
+    app.pad_log.extend([(101.0, "A", True), (101.151, "A", False)])
+    app.watch_macros(101.2)
+    assert app.lit_until["P1"] == 101.5 and app.press_t["P1"] == 101.2
+    assert app.macro_live.cget("text") == "▶ Macro 1 · PR  (PR)"
+    app.lit_until.clear()
+    app.watch_macros(101.3)                              # the same press is not spotted twice
+    assert not app.lit_until
+    app.macro_data[(0, 0)] = dict(m, name="Pulo", cycles="loop")
+    app.pad_log.extend([(102.0, "A", True), (102.15, "A", False)])
+    app.watch_macros(102.2)
+    assert app.lit_until["P1"] == 102.25 and app.macro_live.cget("text") == "▶ Macro 1 · Pulo  (PR)"
+    app.watch_macros(104.0)                              # a second after it ended: the line goes
+    assert app.macro_live.cget("text") == "" and app.macro_live_until == 0
+    app.macro_data = None
+    app.active_slot = None
+
+
+def test_press_buttons_fills_the_step(mk, fake, monkeypatch):
+    a = mk(BACKUP)
+    a.capture_step()                                     # nothing read yet: ignored
+    assert a._step_cap is None
+    a.show("macros")
+    pump(a)
+    a.add_step()
+    polls = []
+    monkeypatch.setattr(a, "after", lambda ms, f: polls.append(f))
+    a.capture_step()
+    a.capture_step()                                     # already waiting: ignored
+    assert a.step_cap_btn.text == "Aperte no controle…" and len(polls) == 1
+    t = a._step_cap["t"]
+    a.press_t["A"] = t + .5
+    a.pad_down = {"A", "Home"}                           # A held, B on its way: keep waiting
+    polls.pop()()
+    a.pad_down = {"A", "B"}
+    polls.pop()()
+    a.pad_down = set()                                   # all let go: the step is A + B
+    polls.pop()()
+    assert not polls and a._step_cap is None and a.step_cap_btn.text == "Pressionar botões"
+    assert a.macro_data[(0, 0)]["steps"][0]["buttons"] == ["A", "B"]
+
+
+def test_press_buttons_with_nothing_pressed(mk, fake, monkeypatch):
+    a = opened(mk, fake)
+    a.add_step()
+    monkeypatch.setattr(a, "after", lambda ms, f: f())
+    a.capture_step()
+    assert a.status.cget("text") == "Nenhum botão apertado." and a.mv["buttons"].get() == ""

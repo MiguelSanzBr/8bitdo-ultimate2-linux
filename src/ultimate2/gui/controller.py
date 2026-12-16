@@ -265,7 +265,7 @@ class ControllerView:
             fn = self.v["keys"][name].get() if name in DISPLAY and not self.preview_only else name
             level = self.trigger_level(fn)
             outputs = set(fn.split("+"))                # a combo lights when all its functions arrive
-            if name in self.pad_down or outputs <= self.pad_down:
+            if name in self.pad_down or outputs <= self.pad_down or now < self.lit_until.get(name, 0):
                 st = (ACCENT, ACCENT, BG)
             elif level and level > .02:
                 st = (mix(p["base"][0], ACCENT, level), ACCENT, p["base"][2])
@@ -334,6 +334,7 @@ class ControllerView:
     def animate(self):
         """Live LED preview, button presses and stick motion on the visible controller drawing."""
         now = time.time()
+        self.watch_macros(now)
         visible = {"home": "home", "buttons": "map", "leds": "leds"}.get(self.page)
         frame = led_frame(self.v["theme"].get(), self.colors, self.v["hot_speed"].get(), now) if self.colors else None
         for c, (parts, mode) in self.ctrl.items():

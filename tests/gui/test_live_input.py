@@ -165,7 +165,7 @@ def test_decode_dinput_axes_hat_and_battery():
 
 def test_read_pad_dinput_is_passive_and_clears_on_unplug(monkeypatch):
     app = live_input.PadInput()
-    app._closing, app.pad_down, app.pad_axes, app.press_t = False, set(), {}, {}
+    app._closing, app.pad_down, app.pad_axes, app.press_t, app.pad_log = False, set(), {}, {}, []
     app.preview_only = True
     node = "/dev/hidraw12"
     opened, closed = [], []

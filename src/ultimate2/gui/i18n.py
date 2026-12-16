@@ -194,6 +194,7 @@ EN = {
         "PR, PL, L4 and R4 without a function only light up in DInput mode: switch the controller off and on again "
         "holding B + Home. To edit and write (macros too), go back to XInput by switching it on with Home alone.",
     "Pressionar botão": "Press a button",
+    "Pressionar botões": "Press buttons",
     "ex.: nome do jogo": "e.g. game name",
     "Aperte no controle…": "Press it on the controller…",
     "pausa": "pause",
