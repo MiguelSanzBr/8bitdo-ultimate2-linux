@@ -185,10 +185,14 @@ class App(Pages, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
             set [info object namespace $icons]::fill {FG}
         }}""")
         self.tk.eval("trace add execution ::tk::dialog::file::Create leave ::u2_file_dialog")
-        self.tk.eval("""namespace eval ::tk {
-            ::msgcat::mcset pt "Show &Hidden Files and Directories" "Mostrar arquivos e pastas &ocultos"
-            ::msgcat::mcset pt "Show &Hidden Directories" "Mostrar pastas &ocultas"
-        }""")                                             # Tk's own Portuguese catalog lacks these two
+        # Tk's own Portuguese catalog lacks these two. The AppImage's Tcl has no msgcat (#28): Tk then falls back to
+        # English, so skip them.
+        self.tk.eval("""if {![catch {package require msgcat}]} {
+            namespace eval ::tk {
+                ::msgcat::mcset pt "Show &Hidden Files and Directories" "Mostrar arquivos e pastas &ocultos"
+                ::msgcat::mcset pt "Show &Hidden Directories" "Mostrar pastas &ocultas"
+            }
+        }""")
 
     def _vars(self):
         V, I, B = tk.StringVar, tk.IntVar, tk.BooleanVar

@@ -27,6 +27,14 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: "1"   # appimagetool is itself an AppImage and the runner has no FUSE
           PYTHON_VERSION: ${{ inputs.python }}   # through the environment, never pasted into the script
         run: python-appimage build app -p "$PYTHON_VERSION" recipe
+      - name: Smoke test (the GUI must still be running after 10 s)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          sudo apt-get install -y xvfb
+          set +e
+          timeout 10 xvfb-run -a ./*.AppImage
+          [ $? -eq 124 ]   # 124: killed by timeout, so it did not crash at start (#28)
       - name: Add the udev rule, its installer and the notice
         run: |
           mkdir out
