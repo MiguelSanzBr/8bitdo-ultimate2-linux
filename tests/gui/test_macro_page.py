@@ -1,6 +1,6 @@
 """Macros page: reading the macros of each profile, editing them and their steps, and writing them to the flash."""
 from ultimate2 import config, macros, models
-from ultimate2.gui import macro_page
+from ultimate2.gui import macro_page, theme
 
 from .conftest import BACKUP, cfg_with, click, pump
 
@@ -204,8 +204,12 @@ def test_press_a_button_to_pick_the_trigger(mk, fake, monkeypatch):
     a.press_t["Home"] = a._capture_t + 1
     a.press_t["RB"] = a._capture_t + 2
     polls.pop()()
-    assert a.mv["trigger"].get() == "RB" and a.capture_btn.text == "Pressionar botão" and not polls
-    assert a.macro_data[(0, 0)]["trigger"] == "RB"
+    assert a.mv["trigger"].get() == "RB" and a.macro_data[(0, 0)]["trigger"] == "RB"
+    assert a.capture_btn.text == "✓ RB" and a.capture_btn.fill == theme.ACCENT       # "it took", then fades
+    while polls:
+        polls.pop(0)()
+    assert a.capture_btn.text == "Pressionar botão" and a.capture_btn.fill == theme.TILE_HI
+    assert a.trigger_select.text == "PR  ▾".replace("PR", "RB") and a.trigger_select.fill == theme.TILE_HI
 
 
 def test_pressing_nothing_explains_the_paddles(mk, fake, monkeypatch):
@@ -383,7 +387,10 @@ def test_press_buttons_fills_the_step(mk, fake, monkeypatch):
     polls.pop()()
     a.pad_down = set()                                   # all let go: the step is A + B
     polls.pop()()
-    assert not polls and a._step_cap is None and a.step_cap_btn.text == "Pressionar botões"
+    assert a._step_cap is None and a.step_cap_btn.text == "✓ A+B"
+    while polls:
+        polls.pop(0)()
+    assert a.step_cap_btn.text == "Pressionar botões"
     assert a.macro_data[(0, 0)]["steps"][0]["buttons"] == ["A", "B"]
 
 
@@ -393,3 +400,21 @@ def test_press_buttons_with_nothing_pressed(mk, fake, monkeypatch):
     monkeypatch.setattr(a, "after", lambda ms, f: f())
     a.capture_step()
     assert a.status.cget("text") == "Nenhum botão apertado." and a.mv["buttons"].get() == ""
+
+
+def test_each_press_adds_a_step_unless_a_row_was_picked(mk, fake, monkeypatch):
+    a = opened(mk, fake)
+    a.add_step()
+    buttons = lambda: [s["buttons"] for s in a.macro_data[(0, 0)]["steps"]]
+    a.record_step(["A"])                                 # a fresh macro: its empty step
+    a.record_step(["B"])                                 # then one step per press, the new one selected
+    a.record_step(["X", "Y"])
+    assert buttons() == [["A"], ["B"], ["X", "Y"]] and a.step_idx == 2
+    a.select_step(0)                                     # a row picked: that step changes
+    a.record_step(["RB"])
+    assert buttons() == [["RB"], ["B"], ["X", "Y"]] and a.step_idx == 0
+    a.record_step(["LB"])                                # the pick is used up: back to adding
+    assert buttons() == [["RB"], ["LB"], ["B"], ["X", "Y"]] and a.step_idx == 1
+    monkeypatch.setattr(macros, "APP_MAX_STEPS", 4)
+    a.record_step(["Up"])                                # full: the selected step changes instead
+    assert buttons() == [["RB"], ["Up"], ["B"], ["X", "Y"]]

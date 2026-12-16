@@ -7,6 +7,7 @@ from tkinter import messagebox
 from .. import config, device, macros
 from . import theme
 from .catalog import DISPLAY
+from .drawing import mix
 from .i18n import _
 from .theme import BG, FG, LINE, MUTED, TILE, TILE_HI
 from .widgets import Select, field
@@ -83,8 +84,9 @@ class MacroPage:
         field(r, self.mv["name"], 16, theme.font(10), s, placeholder=_("ex.: nome do jogo")).master.pack(side="left")
         r = self.row(c)
         tk.Label(r, text=_("Disparar com o botão"), bg=TILE, fg=MUTED, font=theme.font(9)).pack(side="left")
-        Select(r, self.mv["trigger"], [(k, DISPLAY.get(k, k)) for k in TRIGGER_ORDER], s,
-               fill=TILE_HI).pack(side="right", pady=int(4 * s))
+        self.trigger_select = Select(r, self.mv["trigger"], [(k, DISPLAY.get(k, k)) for k in TRIGGER_ORDER], s,
+                                     fill=TILE_HI)
+        self.trigger_select.pack(side="right", pady=int(4 * s))
         self.capture_btn = self.button(r, _("Aperte no controle…"), self.capture_trigger)
         self.capture_btn.pack(side="right", padx=int(6 * s))
         self.capture_btn.set(text=_("Pressionar botão"))
@@ -115,6 +117,7 @@ class MacroPage:
         self.step_cap_btn.pack(side="right")
         self.step_cap_btn.set(text=_("Pressionar botões"))
         self._step_cap = None       # while "Press buttons" waits: {"t": start, "got": buttons seen}
+        self._step_picked = False   # a row was clicked: "Press buttons" edits it instead of adding a step
         self.chips(c, self.mv["buttons"], [(b, b) for b in STEP_BUTTONS], 8, pick=self.toggle_step_button,
                    selected=lambda current, value: value in current.split("+"), gap=4, uniform="step")
         for k in ("name", "trigger", "cycles", "interval_ms"):
@@ -286,6 +289,8 @@ class MacroPage:
         if hit:
             self.mv["trigger"].set(hit)
             self.set_status("")
+            self.flash_done(self.capture_btn, f"✓ {DISPLAY.get(hit, hit)}", _("Pressionar botão"))
+            self.flash_done(self.trigger_select)
         elif probed:
             self.set_status(_("Nenhum botão apertado."), True)
         else:
@@ -321,10 +326,21 @@ class MacroPage:
         self._step_cap = None
         self.step_cap_btn.set(text=_("Pressionar botões"))
         if cap["got"]:
-            self.mv["buttons"].set("+".join(b for b in STEP_BUTTONS if b in cap["got"]))
+            got = [b for b in STEP_BUTTONS if b in cap["got"]]
+            self.record_step(got)
             self.set_status("")
+            self.flash_done(self.step_cap_btn, ("✓ " + "+".join(got))[:18], _("Pressionar botões"))
         else:
             self.set_status(_("Nenhum botão apertado."), True)
+
+    def flash_done(self, pill, text=None, rest=None, frame=0):
+        """A capture took: ``pill`` goes green (showing ``text``), then fades back to normal (and to ``rest``)."""
+        hold, fade = 12, 8                                  # frames of 60 ms
+        if frame >= hold + fade:
+            return pill.set(fill=TILE_HI, fg=FG, text=rest)
+        k = max(frame - hold, 0) / fade
+        pill.set(fill=mix(theme.ACCENT, TILE_HI, k), fg=BG if k < .5 else FG, text=text if k < .5 else rest)
+        self.after(60, lambda: self.flash_done(pill, text, rest, frame + 1))
 
     def watch_macros(self, now):
         """Spot a macro of the active profile playing (its extra sends nothing of its own): the buttons of its
@@ -373,11 +389,25 @@ class MacroPage:
                 dev.close()
 
     def select_macro(self, i):
-        self.macro_idx, self.step_idx = i, 0
+        self.macro_idx, self.step_idx, self._step_picked = i, 0, False
         self.refresh_macros()
 
     def select_step(self, n):
-        self.step_idx = n
+        """A row clicked in the list: the next "Press buttons" edits that step instead of adding one."""
+        self.step_idx, self._step_picked = n, True
+        self.refresh_macros()
+
+    def record_step(self, got):
+        """Buttons captured from the pad: a new step after the selected one (and selected), so a sequence is
+        recorded press after press; the step itself when its row was picked or the macro is a fresh empty one."""
+        steps = self.edit_macro()["steps"]
+        fresh = len(steps) == 1 and not steps[0]["buttons"]
+        if self._step_picked or fresh or len(steps) >= macros.APP_MAX_STEPS:
+            steps[self.step_idx]["buttons"] = got
+        else:
+            self.step_idx += 1
+            steps.insert(self.step_idx, dict(ms=100, buttons=got))
+        self._step_picked = False
         self.refresh_macros()
 
     def edit_macro(self):
