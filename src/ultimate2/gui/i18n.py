@@ -70,6 +70,7 @@ EN = {
     "Início (zona morta)": "Start (dead zone)",
     "Fim (pressão total)": "End (full press)",
     "Restaurar todos os botões": "Reset all buttons",
+    "Apertar vários ao mesmo tempo": "Press several at once",
     "Desligado": "Off",
     "→ Analógico direito": "→ Right stick",
     "→ Analógico esquerdo": "→ Left stick",

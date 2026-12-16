@@ -6,8 +6,14 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 * Macros on the Ultimate 2 (#20): `u2ctl macros` reads them with their steps as JSON and `u2ctl apply-macros` writes
   them. The steps live in flash apart from the config record; their commands and layout, reverse-engineered from the
-  app and `8BitDoAdvance.dll`, are in `docs/PROTOCOL.md`.
+  app and `8BitDoAdvance.dll`, are in `docs/PROTOCOL.md`. Only in XInput mode, the one checked on hardware.
 * Tests can no longer open a real device node, even after `monkeypatch.undo()`.
+* Button combos (`A+B` on PR confirmed on an Ultimate 2, firmware 1.08, over the 2.4G receiver): L4, R4, PL and PR can send several buttons at
+  once ("Press several at once" on the button page; `"A+B"` in `u2ctl dump`/`apply`). A stored combo is no longer
+  replaced by the default when `u2gui` saves.
+* Fix: `u2gui` from the AppImage no longer exits at start with `invalid command name "::msgcat::mcset"`; the file
+  dialog's two extra Portuguese strings are skipped when Tcl has no `msgcat` package, as in the AppImage (#28). The
+  AppImage workflow now starts the GUI under Xvfb before uploading it.
 
 ## 0.1.0-beta.8 — 2026-10-22
 

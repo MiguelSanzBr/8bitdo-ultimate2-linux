@@ -4,6 +4,8 @@ import math
 import random
 import struct
 
+import pytest
+
 from ultimate2 import config as c
 from ultimate2.protocol import CFG_SIZE, crc16
 
@@ -175,3 +177,40 @@ def test_changed_span():
 def test_rt_and_home_codes_match_the_app():
     # the app's keymap table (Ultimate2_4Advance2UI): 32768 -> R2 (RT), 131072 -> Home; verified on the controller
     assert c.KEYCODES[0x8000] == "RT" and c.KEYCODES[0x20000] == "Home"
+
+
+# ---------------------------------------------------------------- button combos (several outputs at once)
+P1_OFF = 224 + 4 + 4 * c.BUTTONS.index("P1")       # slot 0
+
+
+def _with_p1(code):
+    b = bytearray(CFG_SIZE)
+    struct.pack_into("<I", b, P1_OFF, code)
+    return bytes(b)
+
+
+def test_combo_is_decoded_as_joined_names():
+    assert c.decode(_with_p1(0x2000 | 0x1000))["slots"][0]["mapping"]["P1"] == "A+B"
+
+
+def test_combo_is_encoded_as_ored_codes():
+    base = _with_p1(0)
+    doc = c.decode(base)
+    doc["slots"][0]["mapping"]["P1"] = "RB+A+Up"
+    new, changed = c.encode(doc, base)
+    assert struct.unpack_from("<I", new, P1_OFF)[0] == 0x800 | 0x2000 | 0x200
+    assert changed == ["slots/0/mapping/P1"]
+
+
+def test_codes_that_cannot_be_combined_stay_raw():
+    for code in (0x2000 | 0x800000, 0x2000 | 0x20000, 0x08000003, 0xFFFFFFFF):   # turbo, Home, stick bits, erased
+        assert c.decode(_with_p1(code))["slots"][0]["mapping"]["P1"] == f"0x{code:08x}"
+
+
+@pytest.mark.parametrize("bad", ["A+Home", "A+LS_Up", "A+Nope", "A+"])
+def test_encoding_an_impossible_combo_is_refused(bad):
+    base = _with_p1(0)
+    doc = c.decode(base)
+    doc["slots"][0]["mapping"]["P1"] = bad
+    with pytest.raises(ValueError, match="combine"):
+        c.encode(doc, base)
