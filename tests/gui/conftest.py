@@ -178,7 +178,7 @@ def mk(shared_app, fake):
             fake.pending[:] = cfg
         a.doc, a.base, a.sel_btn, a.color_target = None, None, "A", "hot_color"
         a.active_slot, a.theme_dev, a._remapped = None, None, set()
-        a.macro_data, a.macro_dirty, a.macro_idx, a.step_idx = None, set(), 0, 0
+        a.macro_data, a.macro_dirty, a.macro_idx, a.step_idx, a._probe = None, set(), 0, 0, None
         a.pad_down.clear(), a.pad_axes.clear(), a.press_t.clear()
         a.show("home")
         a.select_slot(0, gather=False)

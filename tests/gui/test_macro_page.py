@@ -225,3 +225,99 @@ def test_dinput_hint_on_the_home_page(app, monkeypatch):
         app.show_dinput_hint()
         assert not app.dinput_hint.winfo_manager()
     app.show_dinput_hint()
+
+
+def mapping(fake, slot=0):
+    s = config.decode(bytes(fake.cfg))["slots"][slot]
+    return {b: s["mapping"][b] for b in ("P1", "P2", "P3", "P4")}, s["macros"]["flag"]
+
+
+def probing(mk, fake, pending=True):
+    """Macros page of a controller whose profile 1 is a custom one and active, "Press a button" clicked."""
+    a = opened(mk, fake, cfg_with(0))
+    a.active_slot = 0
+    a.add_step()
+    if pending:
+        a.changed()                                      # a pending profile save: goes back with the mapping
+    a.capture_trigger()
+    pump(a)
+    return a
+
+
+def test_the_extras_are_recognised_through_probe_combos(mk, fake, monkeypatch):
+    a = probing(mk, fake)
+    assert a._save_job is None and a._probe
+    assert mapping(fake) == ({"P1": "L3+Select", "P2": "R3+Select", "P3": "L3+Start", "P4": "R3+Start"}, "disabled")
+    a.capture_trigger()                                  # already waiting: ignored
+    with monkeypatch.context() as m:
+        polls = []
+        m.setattr(a, "after", lambda ms, f: polls.append(f))
+        a.press_t["Start"] = a._capture_t + 1            # half of the L4 combo: wait for the other half
+        a._capture_poll(50)
+        a.press_t["L3"] = a._capture_t + 1.01
+        polls.pop()()
+    assert a.mv["trigger"].get() == "P3" and a.macro_data[(0, 0)]["trigger"] == "P3"
+    pump(a, lambda: not a.busy and not a._probe)
+    assert mapping(fake) == ({"P1": "None", "P2": "None", "P3": "None", "P4": "None"}, "enabled")
+
+
+def test_a_lone_half_of_a_combo_is_that_button(mk, fake, monkeypatch):
+    a = probing(mk, fake)
+    with monkeypatch.context() as m:
+        polls = []
+        m.setattr(a, "after", lambda ms, f: polls.append(f))
+        a.press_t["Select"] = a._capture_t + 1
+        a._capture_poll(50)
+        polls.pop()()                                    # still alone after the wait: Select itself
+    assert a.mv["trigger"].get() == "Select"
+    pump(a, lambda: not a.busy and not a._probe)
+
+
+def test_nothing_pressed_while_probing(mk, fake, monkeypatch):
+    a = probing(mk, fake)
+    with monkeypatch.context() as m:
+        m.setattr(a, "after", lambda ms, f: f() if ms == 100 else None)
+        a._capture_poll(1)
+    assert a.status.cget("text") == "Nenhum botão apertado."
+    pump(a, lambda: not a.busy and not a._probe)
+    assert mapping(fake)[1] == "enabled"
+
+
+def test_putting_the_mapping_back_waits_for_a_running_job(mk, fake, monkeypatch):
+    a = probing(mk, fake)
+    with monkeypatch.context() as m:
+        later = []
+        m.setattr(a, "after", lambda ms, f: later.append(f))
+        a.busy = True
+        a.end_probe()
+        a.busy = False
+    assert later and a._probe
+    later.pop()()
+    pump(a, lambda: not a.busy and not a._probe)
+
+
+def test_closing_the_window_while_probing_puts_the_mapping_back(mk, fake, monkeypatch):
+    a = probing(mk, fake, pending=False)
+    a.end_probe_now()
+    assert mapping(fake)[1] == "enabled"
+    monkeypatch.setattr(macro_page.device, "Device", lambda **k: (_ for _ in ()).throw(SystemExit("gone")))
+    a.end_probe_now()                                    # the controller is gone: nothing to do about it
+    a._probe = None
+    a.end_probe_now()
+    a.end_probe()
+
+
+def test_write_span_verifies(fake, monkeypatch):
+    dev = macro_page.device.Device()
+    try:
+        cur = dev.read_config()
+        macro_page.write_span(dev, cur, cur)             # nothing differs: nothing written
+        new = cfg_with(0)
+        monkeypatch.setattr(config, "same", lambda *a, **k: False)
+        try:
+            macro_page.write_span(dev, cur, new)
+            raise AssertionError("no error")
+        except IOError as e:
+            assert "verificação falhou" in str(e)
+    finally:
+        dev.close()

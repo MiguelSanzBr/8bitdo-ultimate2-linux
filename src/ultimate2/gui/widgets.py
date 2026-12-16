@@ -133,8 +133,9 @@ def panel(parent, s, fill=TILE, radius=14, padx=18, pady=14):
     return c, inner
 
 
-def field(parent, var, width, font, s):
-    """Rounded text field; returns the Entry (its master is the rounded canvas to pack)."""
+def field(parent, var, width, font, s, placeholder=None):
+    """Rounded text field; returns the Entry (its master is the rounded canvas to pack). ``placeholder``: grey text
+    shown while it is empty and not being typed in."""
     probe = tkfont.Font(root=parent, font=font)
     w, h = probe.measure("0" * width) + int(28 * s), probe.metrics("linespace") + int(16 * s)
     c = tk.Canvas(parent, width=w, height=h, bg=parent["bg"], highlightthickness=0)
@@ -142,6 +143,19 @@ def field(parent, var, width, font, s):
     e = tk.Entry(c, textvariable=var, width=width, bg=TILE_HI, fg=FG, insertbackground=FG, relief="flat",
                  font=font, highlightthickness=0, borderwidth=0)
     c.create_window(w / 2, h / 2, window=e)
+    if placeholder:              # a label over the entry, never in it: the variable stays empty
+        hint = tk.Label(e, text=placeholder, bg=TILE_HI, fg=MUTED, font=font, anchor="w", padx=0, pady=0)
+        hint.bind("<Button-1>", lambda _e: e.focus_set())
+
+        def sync(*_a):
+            if var.get() or e.focus_get() is e:
+                hint.place_forget()
+            else:
+                hint.place(x=0, rely=.5, anchor="w")
+        var.trace_add("write", sync)
+        e.bind("<FocusIn>", sync, add=True)
+        e.bind("<FocusOut>", sync, add=True)
+        sync()
     return e
 
 

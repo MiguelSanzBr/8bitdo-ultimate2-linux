@@ -147,6 +147,7 @@ class App(Pages, MacroPage, ControllerView, Editor, DeviceSync, PadInput, tk.Tk)
 
     def destroy(self):
         self._closing = True
+        self.end_probe_now()
         if self.model.knock:                     # the GUI kept the controller in config mode: give it back
             device.leave_config_mode()
         for job in self.tk.splitlist(self.tk.call("after", "info")):   # timers would outlive the window

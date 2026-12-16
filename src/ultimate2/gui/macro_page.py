@@ -4,7 +4,7 @@ import time
 import tkinter as tk
 from tkinter import messagebox
 
-from .. import config, macros
+from .. import config, device, macros
 from . import theme
 from .catalog import DISPLAY
 from .i18n import _
@@ -18,6 +18,17 @@ assert set(TRIGGER_ORDER) == macros.TRIGGERS
 STEP_BUTTONS = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3", "Select", "Start", "Up", "Down", "Left", "Right"]
 assert set(STEP_BUTTONS) == set(macros.BUTTONS.values())
 XINPUT = 3          # the only gamepad_mode whose macro steps were checked on hardware
+# what the extra buttons send while "Press a button" waits: combos nobody presses by accident, one per button
+PROBE = {"P1": "Select+L3", "P2": "Select+R3", "P3": "Start+L3", "P4": "Start+R3"}
+
+
+def write_span(dev, old, new):
+    """Write the bytes of record ``new`` that differ from ``old`` (what the controller holds) and verify them."""
+    span = config.changed_span(old, new)
+    if span:
+        dev.write_config(new, *span)
+        if not config.same(new, dev.read_config(), None, span):
+            raise IOError(_("verificação falhou: o controle não guardou o que foi enviado"))
 
 
 class MacroPage:
@@ -29,6 +40,7 @@ class MacroPage:
         s = self.s
         self.macro_data, self.macro_dirty, self.macro_idx, self.step_idx = None, set(), 0, 0
         self._mloading = False
+        self._probe = None          # the record written while "Press a button" waits, until the mapping is back
         top = tk.Frame(p, bg=BG)
         top.pack(fill="x")
         self.macro_tabs = []
@@ -48,7 +60,7 @@ class MacroPage:
                    "interval_ms": tk.IntVar(), "ms": tk.IntVar(value=100), "buttons": tk.StringVar()}
         r = self.row(c)
         tk.Label(r, text=_("Nome"), bg=TILE, fg=MUTED, font=theme.font(9)).pack(side="left", padx=(0, int(10 * s)))
-        field(r, self.mv["name"], 16, theme.font(10), s).master.pack(side="left")
+        field(r, self.mv["name"], 16, theme.font(10), s, placeholder=_("ex.: nome do jogo")).master.pack(side="left")
         r = self.row(c)
         tk.Label(r, text=_("Disparar com o botão"), bg=TILE, fg=MUTED, font=theme.font(9)).pack(side="left")
         Select(r, self.mv["trigger"], [(k, DISPLAY.get(k, k)) for k in TRIGGER_ORDER], s,
@@ -202,25 +214,85 @@ class MacroPage:
         return f"{DISPLAY.get(m['trigger'], m['trigger'])}  →  {what}   ({times})"
 
     def capture_trigger(self):
-        """Wait up to 5 s for a button pressed on the controller and bind the macro to it."""
-        if self.macro_data is None:
+        """Wait up to 5 s for a button pressed on the controller and bind the macro to it. The extra buttons send
+        nothing of their own in XInput: while a custom profile is active they get :data:`PROBE` combos meanwhile,
+        and the mapping is put back afterwards."""
+        if self.macro_data is None or self._probe:
             return
-        self._capture_t = time.time()
         self.capture_btn.set(text=_("Aperte no controle…"))
+        a = self.active_slot
+        if self.busy or a not in (0, 1, 2) or self.doc["slots"][a]["flag"] != "enabled":
+            return self._capture_start()
+        if self._save_job:                          # the profile edits are written back with the real mapping
+            self.after_cancel(self._save_job)
+            self._save_job = None
+        self.gather()
+        doc = copy.deepcopy(self.doc)
+        doc["slots"][a]["mapping"].update(PROBE)
+        doc["slots"][a]["macros"]["flag"] = "disabled"     # a macro on an extra would play instead of its combo
+        probe = config.encode(doc, self.base)[0]
+
+        def done(_r):
+            self._probe = probe
+            self._capture_start()
+        self.run(_("Preparando o controle…"), lambda dev: write_span(dev, self.base, probe), done)
+
+    def _capture_start(self):
+        self._capture_t = time.time()
         self._capture_poll(50)
 
-    def _capture_poll(self, left):
+    def _probed(self):
+        """The extra button whose probe combo was pressed (both halves within 60 ms), if any."""
+        t = lambda n: self.press_t.get(n, 0)
+        return next((p for p, combo in PROBE.items() if all(t(n) > self._capture_t for n in combo.split("+"))
+                     and abs(t(combo.split("+")[0]) - t(combo.split("+")[1])) < .06), None)
+
+    def _capture_poll(self, left, settle=False):
+        probe_keys = {n for c in PROBE.values() for n in c.split("+")} if self._probe else set()
         hits = [n for n, t in list(self.press_t.items()) if t > self._capture_t and n in macros.TRIGGERS]
-        if hits or left <= 0:
-            self.capture_btn.set(text=_("Pressionar botão"))
-        if hits:
-            self.mv["trigger"].set(max(hits, key=self.press_t.get))
+        hit = self._probed() or (max(hits, key=self.press_t.get) if hits else None)
+        if hit in probe_keys and not settle:        # the other half of a combo may still be on its way
+            return self.after(100, lambda: self._capture_poll(left, True))
+        if hit is None and left > 0:
+            return self.after(100, lambda: self._capture_poll(left - 1))
+        self.capture_btn.set(text=_("Pressionar botão"))
+        probed = bool(self._probe)
+        self.end_probe()                            # first: its status line must not hide the result
+        if hit:
+            self.mv["trigger"].set(hit)
             self.set_status("")
-        elif left <= 0:
-            self.set_status(_("Nenhum botão apertado. PR, PL, L4 e R4 sem função não aparecem no modo XInput: "
-                              "escolha-os na lista."), True)
+        elif probed:
+            self.set_status(_("Nenhum botão apertado."), True)
         else:
-            self.after(100, lambda: self._capture_poll(left - 1))
+            self.set_status(_("Nenhum botão apertado. PR, PL, L4 e R4 só são reconhecidos com um perfil custom ativo "
+                              "no controle (LED do perfil aceso); ou escolha-os na lista."), True)
+
+    def end_probe(self):
+        """Put the real mapping back after a probe (waits for a running job; never skipped)."""
+        if not self._probe:
+            return
+        if self.busy:
+            return self.after(200, self.end_probe)
+        probe, real = self._probe, config.encode(copy.deepcopy(self.doc), self.base)[0]
+
+        def done(_r):
+            self._probe, self.base = None, real
+        self.run(_("Restaurando os botões do perfil…"), lambda dev: write_span(dev, probe, real), done)
+
+    def end_probe_now(self):
+        """Window closing during a probe: put the mapping back right away, on this thread."""
+        if not self._probe:
+            return
+        real = config.encode(copy.deepcopy(self.doc), self.base)[0]
+        dev = None
+        try:
+            dev = device.Device(stay=True)
+            write_span(dev, self._probe, real)
+        except BaseException:           # shortcut: the extras keep the probe combos until remapped on the Buttons page
+            pass
+        finally:
+            if dev:
+                dev.close()
 
     def select_macro(self, i):
         self.macro_idx, self.step_idx = i, 0
