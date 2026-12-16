@@ -257,3 +257,40 @@ def test_cli_apply_macros_verify_failures(fake, doc, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "same", lambda *a, **k: False)
     with pytest.raises(SystemExit, match="controller config differs from what was written"):
         cli.main(["apply-macros", str(f)])
+
+
+def test_cli_apply_macros_hides_the_old_record_first(fake, doc, monkeypatch, tmp_path):
+    record(doc, 0, 1, steps=5)                          # an older, longer macro in the slot being rewritten
+    seed(fake, doc)
+    f = tmp_path / "m.json"
+    f.write_text(json.dumps([entry()]))
+    with monkeypatch.context() as m:
+        m.setattr(Device, "read_macro", lambda self, *a: b"")            # the step write is cut off
+        with pytest.raises(SystemExit, match="the steps of slot 0 macro 1 differ"):
+            cli.main(["apply-macros", str(f)])
+    assert config.decode(bytes(fake.cfg))["slots"][0]["macros"]["records"][1]["max_steps"] == 0   # plays nothing
+    monkeypatch.setattr(config, "same", lambda *a, **k: False)
+    seed(fake, doc)
+    area = fake.macros(3, 0)
+    area[:] = b"\xff" * len(area)
+    with pytest.raises(SystemExit, match="controller config differs from what was written"):
+        cli.main(["apply-macros", str(f)])
+    assert fake.macros(3, 0)[4096:4096 + 20] == b"\xff" * 20                    # stopped before the steps
+
+
+def test_cli_apply_macros_deleting_an_empty_macro_leaves_the_config(fake, doc, capsys, monkeypatch, tmp_path):
+    seed(fake, doc)
+    f = tmp_path / "m.json"
+    f.write_text(json.dumps([entry(steps=[])]))
+    monkeypatch.setattr(Device, "write_config", lambda *a: pytest.fail("config written"))
+    cli.main(["apply-macros", str(f)])
+    assert capsys.readouterr().out.endswith("saved and verified\n")
+
+
+@pytest.mark.parametrize("cmd", [["macros"], ["apply-macros", "m.json"]])
+def test_cli_macros_only_in_xinput(fake, doc, cmd, monkeypatch, tmp_path):
+    doc["gamepad_mode"] = 0                             # Switch: its steps were never checked on hardware
+    seed(fake, doc)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match="only work in XInput mode"):
+        cli.main(cmd)

@@ -127,7 +127,9 @@ def _run(a, dev):
         if not dev.model.macro_steps:
             fail("this controller keeps its macros in the config record: see u2ctl dump")
         if a.cmd == "macros":
-            _emit(macros.read_all(dev, config.decode(dev.read_config(), layout)), a.output)
+            doc = config.decode(dev.read_config(), layout)
+            _xinput_only(doc)
+            _emit(macros.read_all(dev, doc), a.output)
         else:
             _apply_macros(a, dev)
     elif a.cmd in ("apply", "new-slot"):
@@ -179,10 +181,17 @@ def _emit(doc, path):
         print(text)
 
 
+def _xinput_only(doc):
+    # shortcut: steps are kept per gamepad_mode and only XInput was checked on hardware; lift once Switch/Android are
+    if doc["gamepad_mode"] != 3:
+        fail("macros only work in XInput mode for now: switch the controller to XInput")
+
+
 def _apply_macros(a, dev):
     """Write the macros of ``a.file`` (steps, then their records in the config) and read both back."""
     cur = dev.read_config()
     doc = config.decode(cur)
+    _xinput_only(doc)
     try:
         with open(a.file) as f:
             jobs = macros.plan(doc, json.load(f))
@@ -196,12 +205,21 @@ def _apply_macros(a, dev):
         print("  " + line)
     if a.dry_run:
         return
+    # An old record left over a cut-off write would play erased flash (0xFF: every button held): hide it first.
+    off = config.decode(cur)
+    for s, i, _steps in jobs:
+        off["slots"][s]["macros"]["records"][i]["max_steps"] = 0
+    off, hidden = config.encode(off, cur)
+    if hidden:
+        dev.write_config(off)
+        if not config.same(off, dev.read_config()):
+            fail("verify failed: controller config differs from what was written")
     mode = doc["gamepad_mode"]
     for s, i, steps in jobs:
         dev.write_macro(mode, s, i, steps)
         if dev.read_macro(mode, s, i, len(steps)) != steps:
             fail(f"verify failed: the steps of slot {s} macro {i} differ from what was written")
-    if changed:
+    if changed or hidden:
         dev.write_config(new)
         if not config.same(new, dev.read_config()):
             fail("verify failed: controller config differs from what was written")

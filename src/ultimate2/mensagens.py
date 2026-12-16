@@ -55,6 +55,8 @@ EXACT = {
     "this controller has no LED themes": "este controle não tem temas de LED",
     "this controller keeps its macros in the config record: see u2ctl dump":
         "este controle guarda as macros na própria configuração: veja u2ctl dump",
+    "macros only work in XInput mode for now: switch the controller to XInput":
+        "por enquanto as macros só funcionam no modo XInput: mude o controle para XInput",
     "verify failed: controller config differs from the backup":
         "verificação falhou: a configuração do controle difere do backup",
     "restored": "restaurado",
