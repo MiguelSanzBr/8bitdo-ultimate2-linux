@@ -4,10 +4,11 @@
 src/ultimate2/
 ├── protocol.py     constants, CRC-16, request/answer frames (pure functions)
 ├── discovery.py    sysfs scan: config hidraw node + joystick node of the same USB device; Ultimate Bluetooth in XInput
-├── device.py       Device: open/close, read/write/commit the record, theme, slot, info, edition;
+├── device.py       Device: open/close, read/write/commit the record and macro steps, theme, slot, info, edition;
 │                   Ultimate Bluetooth: rumble knock into config mode, live state, leave
 ├── models.py       one Model per controller: every difference (record size, commit key, frames, LEDs, gyro...)
 ├── config.py       record <-> nested dict (FIELDS / FIELDS_BT tables, picked by size), encode only what changed, defaults
+├── macros.py       Ultimate 2 macro steps <-> JSON: which macros a record declares, checks before writing
 ├── cli.py          u2ctl (argparse)
 └── gui/
     ├── theme.py        palette, fonts, timings, controller skins

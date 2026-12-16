@@ -1,3 +1,4 @@
+import errno
 import os
 import sys
 
@@ -17,6 +18,21 @@ def fake(monkeypatch):
     f = FakeController().install(monkeypatch)
     yield f
     f.close()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def no_real_device_nodes():
+    """Whatever a test patches or undoes (monkeypatch.undo() also drops no_real_hardware and the fake controller),
+    no real device node is opened: a controller plugged into the machine running the tests is never written to."""
+    real = os.open
+
+    def guarded(path, *a, **kw):
+        if str(path).startswith(("/dev/hidraw", "/dev/bus/usb", "/dev/input")):
+            raise PermissionError(errno.EACCES, "the tests never open a real device node", str(path))
+        return real(path, *a, **kw)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(os, "open", guarded)
+        yield
 
 
 @pytest.fixture(autouse=True)

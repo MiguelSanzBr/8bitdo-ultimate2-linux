@@ -9,9 +9,11 @@ import sys
 import time
 
 from . import discovery, models
-from .protocol import (BT_EXIT, BT_KNOCK, CHUNK, CONNECT_24G, CMD_COMMIT, CMD_GET_THEME, CMD_LIVE, CMD_READ,
-                       CMD_REPORT, CMD_SET_THEME, CMD_WRITE, LIVE_SUB, QUERY_VERSION, ANSWER_VERSION,
-                       QUERY_PAD, ANSWER_PAD, REPORT_SIZE, build_request, parse_info, parse_reply)
+from .protocol import (BT_EXIT, BT_KNOCK, CHUNK, CONNECT_24G, CMD_COMMIT, CMD_GET_THEME, CMD_LIVE, CMD_MACRO_ERASE,
+                       CMD_MACRO_READ, CMD_MACRO_WRITE, CMD_READ, CMD_REPORT, CMD_SET_THEME, CMD_WRITE, LIVE_SUB,
+                       MACRO_AREA, MACRO_CHUNK,
+                       QUERY_VERSION, ANSWER_VERSION, QUERY_PAD, ANSWER_PAD, REPORT_SIZE, build_request, parse_info,
+                       parse_reply)
 
 RETRIES = 30             # the app's retry count per chunk
 KNOCK_WAIT = 5.0         # seconds for a switched pad to come back as its config-mode device
@@ -295,18 +297,25 @@ class Device:
         """The whole config record (``model.cfg_size`` bytes)."""
         if self.model.session:
             self.report(False)
-        return self._read_record(self.model.cfg_size)
+        return self._read(self.model.cfg_size)
 
-    def _read_record(self, size):
+    def read_macro(self, mode, slot, index, size):
+        """The first ``size`` bytes of the steps of macro ``index`` (0-3) of ``slot``, for ``gamepad_mode`` ``mode``:
+        Ultimate 2 macros keep their steps in flash apart from the record (the app's ``ReadMacro``)."""
+        return self._read(size, CMD_MACRO_READ, mode << 8 | slot, index * MACRO_AREA, MACRO_CHUNK)
+
+    def _read(self, size, cmd=CMD_READ, sub=0, base=0, chunk=CHUNK):
+        """``size`` bytes from ``base`` on, in chunks of at most ``chunk``."""
         buf = bytearray()
         tries = 0
         while len(buf) < size:
-            self.send(CMD_READ, total=size, offset=len(buf), length=min(CHUNK, size - len(buf)))
-            r = self.recv(CMD_READ, **self._at(len(buf)))
+            off = base + len(buf)
+            self.send(cmd, sub, total=size, offset=off, length=min(chunk, size - len(buf)))
+            r = self.recv(cmd, **self._at(off))
             if not r or r[0] == 0:
                 tries += 1
                 if tries >= RETRIES:
-                    raise IOError(f"read failed at offset {len(buf)}")
+                    raise IOError(f"read failed at offset {off}")
                 continue
             tries = 0
             buf += r[1]
@@ -326,17 +335,40 @@ class Device:
             if slot is not None:
                 data = data[:18] + struct.pack("<H", slot) + data[20:]
         self.report(False)
+        self._write(data, start, end, size)
+        self._save()
+
+    def write_macro(self, mode, slot, index, steps):
+        """Replace the steps of macro ``index`` (0-3) of ``slot``, for ``gamepad_mode`` ``mode``, with the bytes
+        ``steps`` and save them, like the app's ``writeMacro``: erase the macro's 4 KB, write 32-byte chunks (the last
+        one padded with 0xFF, erased flash) and commit. The macro's record in the config says how many steps play."""
+        assert len(steps) <= MACRO_AREA
+        sub, base = mode << 8 | slot, index * MACRO_AREA
+        data = steps + b"\xff" * (-len(steps) % MACRO_CHUNK)
+        self.report(False)
+        erase = struct.pack("<HHIII", CMD_MACRO_ERASE, sub, MACRO_AREA, 0, base)   # the size where len and CRC go
+        if self.query(b"\x81\x04" + erase, want=struct.pack("<BBHH", 2, 4, 4, CMD_MACRO_ERASE), timeout=3) is None:
+            raise IOError("controller did not confirm erasing the macro")
+        self._write(data, 0, len(data), base + len(data), CMD_MACRO_WRITE, sub, base, MACRO_CHUNK)
+        self._save()
+
+    def _write(self, data, start, end, total, cmd=CMD_WRITE, sub=0, base=0, chunk=CHUNK):
+        """Write ``data[start:end]`` at ``base + start`` on, in chunks of at most ``chunk``."""
         off, tries = start, 0
         while off < end:
-            self.send(CMD_WRITE, data=data[off:min(off + CHUNK, end)], total=size, offset=off)
-            r = self.recv(CMD_WRITE, **self._at(off))
+            at = base + off
+            self.send(cmd, sub, data=data[off:min(off + chunk, end)], total=total, offset=at)
+            r = self.recv(cmd, **self._at(at))
             if not r or r[0] == 0:
                 tries += 1
                 if tries >= RETRIES:
-                    raise IOError(f"write failed at offset {off}")
+                    raise IOError(f"write failed at offset {at}")
                 continue
             tries = 0
             off += r[0]
+
+    def _save(self):
+        """Commit what was written to flash; input reports back on afterwards, except during a session."""
         time.sleep(0.1)
         self.send(CMD_COMMIT, sub=self.model.commit_key, with_crc=False)
         ok = self.recv(CMD_COMMIT, timeout=self.model.save_wait) is not None

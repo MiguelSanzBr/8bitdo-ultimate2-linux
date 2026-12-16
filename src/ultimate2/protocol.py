@@ -51,6 +51,11 @@ CMD_WRITE, CMD_READ, CMD_COMMIT, CMD_REPORT = 1, 2, 6, 7
 CMD_SET_THEME, CMD_GET_THEME = 0x40, 0x41
 CMD_INFO = 0x0100
 CMD_LIVE, LIVE_SUB = 3, 0x15   # Ultimate Bluetooth config mode: u32 buttons (key codes), LX LY RX RY, RT LT (u8 each)
+# Ultimate 2 macro steps, kept in flash apart from the record: sub = gamepad_mode << 8 | slot, offset = where in the
+# slot's macro flash (the DLL's ReadMacro, WriteMacro and EraseMacro)
+CMD_MACRO_READ, CMD_MACRO_WRITE, CMD_MACRO_ERASE = 0x102, 0x103, 0x104
+MACRO_AREA = 4096        # flash per macro: macro r of a slot starts at r * 4096 (its record's ``offset``)
+MACRO_CHUNK = 32         # macro transfers carry at most 32 bytes per packet
 COMMIT_KEY = 0x123       # sub-command of CMD_COMMIT that persists the record to flash
 COMMIT_KEY_BT = 0x15     # same, Ultimate Bluetooth (0x123 is accepted into RAM but never saved)
 THEMES = {2: "dynamic", 3: "hotwheel", 4: "custom", 5: "off"}   # active LED theme (global, not per slot)
