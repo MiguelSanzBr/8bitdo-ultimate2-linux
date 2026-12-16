@@ -180,7 +180,7 @@ controller everything reads `0xffffffff` (erased flash). `u2ctl new-slot` fills 
 | `gamepad_mode` | 0 Switch, 1 Android, 3 Windows/XInput |
 | `slots[n].flag` | `"enabled"` turns the slot into a custom profile |
 | `name` | up to 16 characters |
-| `mapping.<button>` | function of a physical button: `A B X Y LB RB LT RT L3 R3 Select Start Home Menu Screenshot Up Down Left Right P1..P5 TurboSingle TurboAuto LS_Up.. RS_Right None` (`P1` = PR and `P2` = PL, the back buttons; `P3` = L4 and `P4` = R4, the small shoulder buttons) |
+| `mapping.<button>` | function of a physical button: `A B X Y LB RB LT RT L3 R3 Select Start Home Menu Screenshot Up Down Left Right P1..P5 TurboSingle TurboAuto LS_Up.. RS_Right None` (`P1` = PR and `P2` = PL, the back buttons; `P3` = L4 and `P4` = R4, the small shoulder buttons). Several at once: join with `+`, e.g. `"A+B"` (A B X Y LB RB LT RT L3 R3 Select Start and the d-pad); confirmed with `A+B` on PR, Ultimate 2 over its 2.4G receiver, firmware 1.08; other buttons and combinations not tried |
 | `sticks.left_start / left_end` (`right_*`) | inner dead zone / outer range, 0–128 |
 | `triggers.left_start / left_end` (`right_*`) | LT/RT activation / full-press point, 0–255 |
 | `special.features` | `invert_LS_X invert_LS_Y invert_RS_X invert_RS_Y swap_sticks swap_triggers swap_LS_dpad trigger_rumble` |

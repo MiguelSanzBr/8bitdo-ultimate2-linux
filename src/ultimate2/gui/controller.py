@@ -260,7 +260,8 @@ class ControllerView:
             # the extras (L4/R4/PL/PR) send no input of their own: light them when the function they output arrives
             fn = self.v["keys"][name].get() if name in DISPLAY and not self.preview_only else name
             level = self.trigger_level(fn)
-            if name in self.pad_down or fn in self.pad_down:
+            outputs = set(fn.split("+"))                # a combo lights when all its functions arrive
+            if name in self.pad_down or outputs <= self.pad_down:
                 st = (ACCENT, ACCENT, BG)
             elif level and level > .02:
                 st = (mix(p["base"][0], ACCENT, level), ACCENT, p["base"][2])
@@ -305,7 +306,13 @@ class ControllerView:
 
     def select_button(self, name):
         self.sel_btn = name
-        self.map_choice.set(self.v["keys"][name].get())
+        current = self.v["keys"][name].get()
+        self.map_combo.set("+" in current)
+        if self.can_combine():
+            self.combo_row.pack(fill="x", before=self.map_chips[0])
+        else:
+            self.combo_row.pack_forget()
+        self.map_choice.set(current)
         self.refresh_mapping()
 
     def refresh_mapping(self):
@@ -314,7 +321,8 @@ class ControllerView:
         self._remapped = {b for b in self.buttons if dflt and self.v["keys"][b].get() != dflt[b]}
         cur = self.v["keys"][self.sel_btn].get()
         self.map_title.configure(text=_("Botão {}").format(self.display.get(self.sel_btn, self.sel_btn)))
-        self.map_sub.configure(text=_("função atual: {}").format(self.display.get(cur, cur) or "—"))
+        shown = " + ".join(self.display.get(x, x) for x in cur.split("+"))
+        self.map_sub.configure(text=_("função atual: {}").format(shown or "—"))
         now = time.time()
         for c, (parts, mode) in self.ctrl.items():
             self.style(c, parts, mode, now)

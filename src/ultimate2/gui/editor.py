@@ -2,7 +2,7 @@
 import copy
 
 from .. import config
-from .catalog import GYRO_KEYS, KEY_NAMES_FOR, LED_TARGETS
+from .catalog import GYRO_KEYS, KEY_NAMES_FOR, LED_TARGETS, is_combo
 from .drawing import set_color
 from .i18n import _
 from .theme import ACCENT, FG, LINE, TILE_HI
@@ -36,7 +36,8 @@ class Editor:
         dflt = self._defaults(n)
         for b in self.buttons:
             k = s["mapping"].get(b)
-            v["keys"][b].set(k if k in KEY_NAMES_FOR[self.model.key] else dflt["mapping"][b])
+            known = k in KEY_NAMES_FOR[self.model.key] or is_combo(self.model.key, k)
+            v["keys"][b].set(k if known else dflt["mapping"][b])
         for sec, key in (("sticks", "sticks"), ("triggers", "triggers"), ("xr", "xinput_rumble")):
             if key not in s:                  # the Ultimate Bluetooth has no trigger rumble, gyro or LEDs
                 continue

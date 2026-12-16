@@ -2,6 +2,12 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+* Button combos (`A+B` on PR confirmed on an Ultimate 2, firmware 1.08, over the 2.4G receiver): L4, R4, PL and PR can send several buttons at
+  once ("Press several at once" on the button page; `"A+B"` in `u2ctl dump`/`apply`). A stored combo is no longer
+  replaced by the default when `u2gui` saves.
+
 ## 0.1.0-beta.8 — 2026-10-22
 
 * Support for the **8BitDo Ultimate 2.4G Wireless Controller** (Xbox layout, X / D switch), over a USB cable or its
