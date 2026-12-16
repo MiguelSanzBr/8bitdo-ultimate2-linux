@@ -18,7 +18,9 @@ TRIGGER_ORDER = ["P1", "P2", "P3", "P4", "P5", "A", "B", "X", "Y", "LB", "RB", "
 assert set(TRIGGER_ORDER) == macros.TRIGGERS
 STEP_BUTTONS = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3", "Select", "Start", "Up", "Down", "Left", "Right"]
 assert set(STEP_BUTTONS) == set(macros.BUTTONS.values())
-XINPUT = 3          # the only gamepad_mode whose macro steps were checked on hardware
+# the only gamepad_mode macros are edited in: Bluetooth (Android) ignores custom profiles, and mode 1's area for slot 2
+# macro 0 is the Bluetooth pairing store (docs/PROTOCOL.md, Macros); Switch was not tried
+XINPUT = 3
 # what the extra buttons send while "Press a button" waits: combos nobody presses by accident, one per button
 PROBE = {"P1": "Select+L3", "P2": "Select+R3", "P3": "Start+L3", "P4": "Start+R3"}
 
