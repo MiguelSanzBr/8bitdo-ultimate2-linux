@@ -1,6 +1,6 @@
 pkgbase = 8bitdo-ultimate2
 	pkgdesc = Open-source Linux configurator for the 8BitDo Ultimate 2 Wireless controller (CLI + GUI)
-	pkgver = 0.1.0beta8
+	pkgver = 0.1.0beta9
 	pkgrel = 1
 	url = https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux
 	install = 8bitdo-ultimate2.install
@@ -13,7 +13,7 @@ pkgbase = 8bitdo-ultimate2
 	depends = python
 	depends = tk
 	depends = hicolor-icon-theme
-	source = 8bitdo-ultimate2-0.1.0-beta.8.tar.gz::https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux/archive/refs/tags/v0.1.0-beta.8.tar.gz
-	sha256sums = 8605ec5772a220176e153b0cf1bb3525f1feaec0fb2dd866ebb6d1b3ed638f85
+	source = 8bitdo-ultimate2-0.1.0-beta.9.tar.gz::https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux/archive/refs/tags/v0.1.0-beta.9.tar.gz
+	sha256sums = b512e00866e545b6c9479f71f6c8ff9b6b971b492fdbcdfa9f9e5c1334b49826
 
 pkgname = 8bitdo-ultimate2
