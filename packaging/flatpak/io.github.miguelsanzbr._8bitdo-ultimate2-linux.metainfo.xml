@@ -35,16 +35,20 @@
   <url type="vcs-browser">https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/MiguelSanzBr/8bitdo-ultimate2-linux/v0.1.0-beta.6/docs/screenshots/home.png</image>
+      <image>https://raw.githubusercontent.com/MiguelSanzBr/8bitdo-ultimate2-linux/main/docs/screenshots/home.png</image>
       <caption>Home page: live drawing of the controller, connection and battery</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/MiguelSanzBr/8bitdo-ultimate2-linux/v0.1.0-beta.6/docs/screenshots/buttons.png</image>
+      <image>https://raw.githubusercontent.com/MiguelSanzBr/8bitdo-ultimate2-linux/main/docs/screenshots/buttons.png</image>
       <caption>Button remapping</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/MiguelSanzBr/8bitdo-ultimate2-linux/v0.1.0-beta.6/docs/screenshots/leds.png</image>
+      <image>https://raw.githubusercontent.com/MiguelSanzBr/8bitdo-ultimate2-linux/main/docs/screenshots/leds.png</image>
       <caption>LED colours</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/MiguelSanzBr/8bitdo-ultimate2-linux/main/docs/screenshots/macros.png</image>
+      <caption>Macros: steps recorded from the controller</caption>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>

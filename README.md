@@ -12,6 +12,10 @@ for Windows/macOS. It talks to the controller directly over `/dev/hidraw`. You g
 |---|---|
 | ![Buttons page](docs/screenshots/buttons.png) | ![LEDs page](docs/screenshots/leds.png) |
 
+| Macros: steps recorded from the controller |
+|---|
+| ![Macros page](docs/screenshots/macros.png) |
+
 > **Not affiliated with 8BitDo.** "8BitDo" and "Ultimate 2" are trademarks of their owner. The protocol was
 > reverse-engineered for interoperability; no code or assets from the official software are included.
 
@@ -27,13 +31,13 @@ for Windows/macOS. It talks to the controller directly over `/dev/hidraw`. You g
 | Rumble strength, gyro (6-axis) mapping | ✓ | ✓ |
 | LED rings: active theme (dynamic / hotwheel / custom / off), colours, speed, per-LED colours | ✓ | ✓ |
 | Backup / restore of the whole configuration | ✓ | ✓ |
-| Macros: read and write their steps, as JSON (Ultimate 2) | ✓ | |
-| Live view of the buttons you press, sticks and triggers | | ✓ |
+| Macros: name, button, repeats and steps; pick the button and record the steps by pressing them (Ultimate 2) | ✓ | ✓ |
+| Live view of the buttons you press, sticks and triggers (also in wireless DInput, every button incl. the extras) | | ✓ |
 | Auto-save (changes are written ~0.4 s later and verified) | | ✓ |
 | Interface in English or Brazilian Portuguese (system language; changeable in `u2gui`) | ✓ | ✓ |
 
-Tested with an Ultimate 2 Wireless (firmware 1.10) over USB (`2dc8:310b`). The 2.4G dongle (`2dc8:6013`) speaks
-the same protocol once the controller is paired, but this has not been tested yet.
+Tested with an Ultimate 2 Wireless (firmware 1.10) over USB and over its 2.4G receiver (firmware 1.06), which
+shows up as `2dc8:310b` in XInput too and speaks the same protocol once the controller is paired.
 
 **1st-gen Ultimate Bluetooth Controller** (the one with the charging dock and Nintendo layout, firmware 1.02):
 with the pad on a USB cable straight to the PC (not through the dock). `u2ctl` switches it to its config mode and
@@ -242,7 +246,7 @@ Further reading:
 
 ## Not implemented yet
 
-A macro editor in `u2gui`, firmware updates, dongle pairing, and confirming which edition numbers map to which colourways
+Macros in the Switch and Android modes, firmware updates, dongle pairing, and confirming which edition numbers map to which colourways
 (only edition 3, the lilac model, is known).
 
 ## License
@@ -256,8 +260,8 @@ A macro editor in `u2gui`, firmware updates, dongle pairing, and confirming whic
 Configurador open source do **8BitDo Ultimate 2 Wireless** para Linux, com linha de comando (`u2ctl`) e interface
 gráfica (`u2gui`) no estilo do app oficial.
 
-As imagens no topo desta página mostram a interface: os botões apertados acendem ao vivo, e há páginas de botões e
-de LEDs com roda de cores.
+As imagens no topo desta página mostram a interface: os botões apertados acendem ao vivo, e há páginas de botões,
+de LEDs com roda de cores e de macros.
 
 - **Instalar**: baixe o `.deb` em [Releases](https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux/releases) e rode
   `sudo apt install ./ultimate2_*_all.deb`. Depois reconecte o controle. O app aparece no menu como "8BitDo Ultimate 2".
