@@ -1,10 +1,21 @@
 """Macros page: reading the macros of each profile, editing them and their steps, and writing them to the flash."""
+import time
+import types
+
+import pytest
+
 from ultimate2 import config, macros, models
 from ultimate2.gui import macro_page, theme
 
 from .conftest import BACKUP, cfg_with, click, pump
 
 STEP = dict(ms=150, buttons=["A"], ls=[127, 127], rs=[127, 127])
+
+
+@pytest.fixture(autouse=True)
+def no_pulse(shared_app, monkeypatch):
+    """The waiting border animates on timers forever while waiting: tested on its own below."""
+    monkeypatch.setattr(shared_app, "pulse_while", lambda *a, **k: None)
 
 
 def with_macro(slot=0, index=1, trigger="0x00002000", steps=1, name="Combo"):
@@ -418,3 +429,43 @@ def test_each_press_adds_a_step_unless_a_row_was_picked(mk, fake, monkeypatch):
     monkeypatch.setattr(macros, "APP_MAX_STEPS", 4)
     a.record_step(["Up"])                                # full: the selected step changes instead
     assert buttons() == [["RB"], ["Up"], ["B"], ["X", "Y"]]
+
+
+def test_a_border_pulses_while_waiting(app, monkeypatch):
+    frames, waiting = [], [True]
+    monkeypatch.setattr(app, "after", lambda ms, f: frames.append(f))
+    pill = app.capture_btn
+    monkeypatch.setattr(app, "pulse_while", types.MethodType(macro_page.MacroPage.pulse_while, app))
+    app.pulse_while(pill, lambda: waiting[0])
+    assert pill.ring == 1                                # flares on the click
+    for _n in range(11):
+        frames.pop()()
+    assert 0 < pill.ring < .1                            # faded…
+    frames.pop()()
+    assert pill.ring == 1                                # …and flares again while it waits
+    waiting[0] = False
+    frames.pop()()
+    assert pill.ring == 0 and not frames
+
+
+def test_sequence_of_presses_records_steps(mk, fake, monkeypatch):
+    """The user's flow: each "Press buttons" with one button is the next step; two held together are one step."""
+    a = opened(mk, fake)
+    a.add_step()
+    a.select_step(0)
+    polls = []
+    monkeypatch.setattr(a, "after", lambda ms, f: polls.append(f) if ms == 100 else None)
+
+    def press(*names):
+        a.capture_step()
+        for n in names:
+            a.press_t[n] = time.time()
+        a.pad_down = set(names)
+        polls.pop()()
+        a.pad_down = set()
+        polls.pop()()
+    press("A")
+    press("B")
+    press("A", "B")
+    assert [s["buttons"] for s in a.macro_data[(0, 0)]["steps"]] == [["A"], ["B"], ["A", "B"]]
+    assert a.step_idx == 2

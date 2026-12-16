@@ -61,6 +61,7 @@ class MacroPage:
         self.macro_data, self.macro_dirty, self.macro_idx, self.step_idx = None, set(), 0, 0
         self._mloading = False
         self._probe = None          # the record written while "Press a button" waits, until the mapping is back
+        self._capturing = False     # "Press a button" is waiting for a press
         self._macro_seen, self.macro_live_until = 0, 0
         top = tk.Frame(p, bg=BG)
         top.pack(fill="x")
@@ -245,9 +246,11 @@ class MacroPage:
         """Wait up to 5 s for a button pressed on the controller and bind the macro to it. The extra buttons send
         nothing of their own in XInput: while a custom profile is active they get :data:`PROBE` combos meanwhile,
         and the mapping is put back afterwards."""
-        if self.macro_data is None or self._probe:
+        if self.macro_data is None or self._probe or self._capturing:
             return
+        self._capturing = True
         self.capture_btn.set(text=_("Aperte no controle…"))
+        self.pulse_while(self.capture_btn, lambda: self._capturing)
         a = self.active_slot
         if self.busy or a not in (0, 1, 2) or self.doc["slots"][a]["flag"] != "enabled":
             return self._capture_start()
@@ -283,6 +286,7 @@ class MacroPage:
             return self.after(100, lambda: self._capture_poll(left, True))
         if hit is None and left > 0:
             return self.after(100, lambda: self._capture_poll(left - 1))
+        self._capturing = False
         self.capture_btn.set(text=_("Pressionar botão"))
         probed = bool(self._probe)
         self.end_probe()                            # first: its status line must not hide the result
@@ -315,6 +319,7 @@ class MacroPage:
             return
         self._step_cap = {"t": time.time(), "got": set()}
         self.step_cap_btn.set(text=_("Aperte no controle…"))
+        self.pulse_while(self.step_cap_btn, lambda: self._step_cap is not None)
         self._step_cap_poll(50)
 
     def _step_cap_poll(self, left):
@@ -332,6 +337,13 @@ class MacroPage:
             self.flash_done(self.step_cap_btn, ("✓ " + "+".join(got))[:18], _("Pressionar botões"))
         else:
             self.set_status(_("Nenhum botão apertado."), True)
+
+    def pulse_while(self, pill, waiting, frame=0):
+        """An accent border around ``pill`` from the click on, while ``waiting()``: it flares and fades every 720 ms."""
+        pill.ring = 1 - (frame % 12) / 12 if waiting() else 0
+        pill.draw()
+        if pill.ring:
+            self.after(60, lambda: self.pulse_while(pill, waiting, frame + 1))
 
     def flash_done(self, pill, text=None, rest=None, frame=0):
         """A capture took: ``pill`` goes green (showing ``text``), then fades back to normal (and to ``rest``)."""
