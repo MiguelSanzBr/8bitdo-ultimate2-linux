@@ -106,8 +106,10 @@ def plan(doc, entries):
     for e in entries:
         s, i, steps = e.get("slot"), e.get("macro"), e.get("steps")
         where = f"slot {s} macro {i}"
-        if s not in (0, 1, 2) or i not in (0, 1, 2, 3):
+        if type(s) is not int or type(i) is not int or s not in (0, 1, 2) or i not in (0, 1, 2, 3):   # JSON true == 1
             raise ValueError(f"{where}: slots are 0-2 and macros 0-3")
+        if any(s == js and i == ji for js, ji, _d in jobs):
+            raise ValueError(f"{where}: listed twice")
         if doc["slots"][s]["flag"] != "enabled":
             raise ValueError(f"{where}: slot {s} is not a custom profile (create it with u2ctl new-slot {s})")
         if not isinstance(steps, list) or len(steps) > APP_MAX_STEPS:

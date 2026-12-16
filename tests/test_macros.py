@@ -168,6 +168,8 @@ def test_plan_sets_the_records(doc):
     ([entry(name="🎮" * 9)], "name must be text"),          # 18 UTF-16 units: more than the record holds
     ([entry(name=5)], "name must be text"),
     ([entry(), entry(macro=2)], "slot 0: two macros on the same trigger"),
+    ([entry(slot=True)], "slots are 0-2 and macros 0-3"),         # JSON true would be slot 1
+    ([entry(), entry(trigger="B")], "slot 0 macro 1: listed twice"),
 ])
 def test_plan_rejects(doc, entries, error):
     with pytest.raises(ValueError, match=error):
