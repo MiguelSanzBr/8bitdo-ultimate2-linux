@@ -2,7 +2,7 @@
 import tkinter as tk
 
 from . import i18n, theme
-from .. import config
+from .. import config, models
 from .catalog import COMBO_BUTTONS, GYRO_KEYS, KEY_NAMES_FOR, LED_TARGETS, SECTIONS
 from .drawing import rounded
 from .geometry import HEIGHT, HOME_OFFSET, WIDTH
@@ -92,8 +92,14 @@ class Pages:
                                      highlightthickness=0)
         self.home_canvas.pack()
         self.home_items = self.draw_controller(self.home_canvas, "home", ox=HOME_OFFSET)
-        tk.Label(page, text=_("Aperte os botões do controle: eles acendem aqui."), bg=BG, fg=MUTED,
-                 font=theme.font(8)).pack()
+        self.home_hint = tk.Label(page, text=_("Aperte os botões do controle: eles acendem aqui."), bg=BG, fg=MUTED,
+                                  font=theme.font(8))
+        self.home_hint.pack()
+        self.dinput_hint = tk.Label(page, text=_("PR, PL, L4 e R4 sem função só acendem no modo DInput: desligue o controle "
+                                                 "e ligue-o segurando B + Home. Para editar e gravar (macros também), "
+                                                 "volte ao XInput ligando-o só com Home."),
+                                    bg=BG, fg=MUTED, font=theme.font(8), wraplength=int(760 * s))
+        self.dinput_hint.pack()
         self.pill = tk.Canvas(page, height=int(22 * s), bg=BG, highlightthickness=0)      # connection badge
         self.pill.pack(pady=int(8 * s))
         self.set_connected(False)
@@ -275,6 +281,7 @@ class Pages:
     def set_preview_only(self, on):
         self.preview_only = on
         self.preview_tip.hide()
+        self.show_dinput_hint()
         self.home_canvas.itemconfigure("callout", state="disabled" if on else "normal")
         for button in (*self.slot_btns, *self.backup_buttons):
             button.set_enabled(not on)
@@ -283,6 +290,13 @@ class Pages:
             tile.itemconfigure("bg", fill=TILE)
         if on and self.page != "home":
             self.show("home")
+
+    def show_dinput_hint(self):
+        """The DInput tip on the home page: Ultimate 2 only (it has the mode), hidden once it is in DInput."""
+        if self.model is models.ULTIMATE2 and not self.preview_only:
+            self.dinput_hint.pack(after=self.home_hint)
+        else:
+            self.dinput_hint.pack_forget()
 
     def show(self, name):
         if self.preview_only and name != "home":

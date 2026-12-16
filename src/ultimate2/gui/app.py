@@ -139,6 +139,7 @@ class App(Pages, MacroPage, ControllerView, Editor, DeviceSync, PadInput, tk.Tk)
         else:
             self.xr_card.pack(side="left", fill="both", expand=True, padx=int(6 * self.s), pady=int(6 * self.s))
         self.map_help.configure(text=self.map_help_text())
+        self.show_dinput_hint()
         self.build_map_chips()
         if self.sel_btn not in self.buttons:
             self.sel_btn = "A"

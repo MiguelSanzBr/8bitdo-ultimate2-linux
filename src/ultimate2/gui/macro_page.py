@@ -1,5 +1,6 @@
 """Mixin: the Macros page (Ultimate 2): the four macros of each profile, their steps, and writing them to the flash."""
 import copy
+import time
 import tkinter as tk
 from tkinter import messagebox
 
@@ -52,6 +53,12 @@ class MacroPage:
         tk.Label(r, text=_("Disparar com o botão"), bg=TILE, fg=MUTED, font=theme.font(9)).pack(side="left")
         Select(r, self.mv["trigger"], [(k, DISPLAY.get(k, k)) for k in TRIGGER_ORDER], s,
                fill=TILE_HI).pack(side="right", pady=int(4 * s))
+        self.capture_btn = self.button(r, _("Aperte no controle…"), self.capture_trigger)
+        self.capture_btn.pack(side="right", padx=int(6 * s))
+        self.capture_btn.set(text=_("Pressionar botão"))
+        self.macro_summary = tk.Label(c, bg=TILE, fg=theme.ACCENT, font=theme.font(11, "bold"), anchor="w",
+                                      justify="left", wraplength=int(440 * s))
+        self.macro_summary.pack(fill="x", pady=(int(6 * s), int(4 * s)))
         r = self.row(c)
         tk.Label(r, text=_("Repetições"), bg=TILE, fg=MUTED, font=theme.font(9)).pack(side="left")
         Select(r, self.mv["cycles"], [(str(n), f"{n}×") for n in (1, 2, 3, 4, 5, 10, 20)] +
@@ -163,6 +170,7 @@ class MacroPage:
         self.macro_save.set_enabled(ok and bool(self.macro_dirty))
         m = self.current_macro()
         steps = m["steps"] if m else []
+        self.macro_summary.configure(text=self.summary(m) if steps else "")
         self._mloading = True
         try:
             self.mv["name"].set(m["name"] if m else "")
@@ -184,6 +192,35 @@ class MacroPage:
                 self.mv["buttons"].set("")
         finally:
             self._mloading = False
+
+    @staticmethod
+    def summary(m):
+        """What the macro does, as action → result: "PR → A · pausa · B (2×)"."""
+        parts = [" + ".join(st["buttons"]) or _("pausa") for st in m["steps"]]
+        what = " · ".join(parts[:6]) + (" · …" if len(parts) > 6 else "")
+        times = _("repete até apertar de novo") if m["cycles"] == "loop" else f"{m['cycles']}×"
+        return f"{DISPLAY.get(m['trigger'], m['trigger'])}  →  {what}   ({times})"
+
+    def capture_trigger(self):
+        """Wait up to 5 s for a button pressed on the controller and bind the macro to it."""
+        if self.macro_data is None:
+            return
+        self._capture_t = time.time()
+        self.capture_btn.set(text=_("Aperte no controle…"))
+        self._capture_poll(50)
+
+    def _capture_poll(self, left):
+        hits = [n for n, t in list(self.press_t.items()) if t > self._capture_t and n in macros.TRIGGERS]
+        if hits or left <= 0:
+            self.capture_btn.set(text=_("Pressionar botão"))
+        if hits:
+            self.mv["trigger"].set(max(hits, key=self.press_t.get))
+            self.set_status("")
+        elif left <= 0:
+            self.set_status(_("Nenhum botão apertado. PR, PL, L4 e R4 sem função não aparecem no modo XInput: "
+                              "escolha-os na lista."), True)
+        else:
+            self.after(100, lambda: self._capture_poll(left - 1))
 
     def select_macro(self, i):
         self.macro_idx, self.step_idx = i, 0

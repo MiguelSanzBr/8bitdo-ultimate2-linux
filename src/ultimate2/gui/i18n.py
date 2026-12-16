@@ -189,6 +189,16 @@ EN = {
         "A macro plays when its profile is active on the controller and you press its button.",
     "Há mudanças não gravadas.": "There are unwritten changes.",
     "Esta macro está vazia: clique em + Passo para começar.": "This macro is empty: click + Step to start.",
+    "PR, PL, L4 e R4 sem função só acendem no modo DInput: desligue o controle e ligue-o segurando B + Home. Para "
+    "editar e gravar (macros também), volte ao XInput ligando-o só com Home.":
+        "PR, PL, L4 and R4 without a function only light up in DInput mode: switch the controller off and on again "
+        "holding B + Home. To edit and write (macros too), go back to XInput by switching it on with Home alone.",
+    "Pressionar botão": "Press a button",
+    "Aperte no controle…": "Press it on the controller…",
+    "pausa": "pause",
+    "repete até apertar de novo": "repeats until pressed again",
+    "Nenhum botão apertado. PR, PL, L4 e R4 sem função não aparecem no modo XInput: escolha-os na lista.":
+        "No button pressed. PR, PL, L4 and R4 without a function do not show up in XInput mode: pick them in the list.",
     "Duas macros do Perfil {} usam o mesmo botão: escolha outro botão para uma delas.":
         "Two macros of Profile {} use the same button: pick another button for one of them.",
 }

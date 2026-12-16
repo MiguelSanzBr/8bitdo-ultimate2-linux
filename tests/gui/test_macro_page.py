@@ -169,3 +169,59 @@ def test_a_reread_keeps_unwritten_edits_and_a_restore_drops_them(mk, fake, dlg, 
 def test_trigger_and_button_lists_cover_the_firmware():
     assert set(macro_page.TRIGGER_ORDER) == macros.TRIGGERS
     assert set(macro_page.STEP_BUTTONS) == set(macros.BUTTONS.values())
+
+
+def test_summary_says_what_the_macro_does(mk, fake):
+    a = opened(mk, fake)
+    a.add_step()
+    a.toggle_step_button("A")
+    a.add_step()
+    a.add_step()
+    a.toggle_step_button("B")
+    a.toggle_step_button("RB")
+    assert a.macro_summary.cget("text") == "PR  →  A · pausa · B + RB   (1×)"
+    a.mv["cycles"].set("loop")
+    for _n in range(5):
+        a.add_step()
+    assert a.macro_summary.cget("text").endswith("· …   (repete até apertar de novo)")
+    a.select_macro(1)
+    assert a.macro_summary.cget("text") == ""
+
+
+def test_press_a_button_to_pick_the_trigger(mk, fake, monkeypatch):
+    a = mk(BACKUP)
+    a.capture_trigger()                                  # nothing read yet: ignored
+    assert a.capture_btn.text == "Pressionar botão"
+    a.show("macros")
+    pump(a)
+    a.add_step()
+    polls = []
+    monkeypatch.setattr(a, "after", lambda ms, f: polls.append(f))
+    a.capture_trigger()
+    assert a.capture_btn.text == "Aperte no controle…"
+    a.press_t["Home"] = a.press_t["Up"] = a._capture_t - 1          # before the click, and not a trigger
+    polls.pop()()
+    a.press_t["Home"] = a._capture_t + 1
+    a.press_t["RB"] = a._capture_t + 2
+    polls.pop()()
+    assert a.mv["trigger"].get() == "RB" and a.capture_btn.text == "Pressionar botão" and not polls
+    assert a.macro_data[(0, 0)]["trigger"] == "RB"
+
+
+def test_pressing_nothing_explains_the_paddles(mk, fake, monkeypatch):
+    a = opened(mk, fake)
+    monkeypatch.setattr(a, "after", lambda ms, f: f())
+    a.capture_trigger()
+    assert a.capture_btn.text == "Pressionar botão" and "escolha-os na lista" in a.status.cget("text")
+
+
+def test_dinput_hint_on_the_home_page(app, monkeypatch):
+    assert app.dinput_hint.winfo_manager() == "pack" and "B + Home" in app.dinput_hint.cget("text")
+    app.set_preview_only(True)                           # already in DInput
+    assert not app.dinput_hint.winfo_manager()
+    app.set_preview_only(False)
+    with monkeypatch.context() as m:                    # not monkeypatch.undo(): it would drop the fake controller
+        m.setattr(app, "model", models.ULTIMATE_BT)
+        app.show_dinput_hint()
+        assert not app.dinput_hint.winfo_manager()
+    app.show_dinput_hint()
