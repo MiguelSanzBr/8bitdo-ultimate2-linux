@@ -21,7 +21,8 @@ src/ultimate2/
     ├── editor.py       Editor mixin: config dict <-> Tk variables, LED colour targets
     ├── sync.py         DeviceSync mixin: worker-thread I/O, auto-save, polling, theme, backups
     ├── live_input.py   PadInput mixin: joystick reader thread
-    └── app.py          App = Pages + ControllerView + Editor + DeviceSync + PadInput + tk.Tk
+    ├── macro_page.py   MacroPage mixin: the Macros page, trigger/step capture, spotting a macro as it plays
+    └── app.py          App = Pages + MacroPage + ControllerView + Editor + DeviceSync + PadInput + tk.Tk
 ```
 
 ## Layers
