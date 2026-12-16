@@ -1,4 +1,5 @@
 """The ``u2gui`` main window: state, layout skeleton and the mixins that do the work."""
+import collections
 import json
 import os
 import sys
@@ -15,6 +16,7 @@ from .controller import ControllerView
 from .editor import Editor
 from .i18n import _
 from .live_input import PadInput
+from .macro_page import MacroPage
 from .pages import Pages
 from .sync import DeviceSync
 from .theme import BG, DANGER, DEFAULT_SKIN, EDITION_SKINS, FG, MUTED, SKINS, TILE, WARN
@@ -40,7 +42,7 @@ def save_settings(data):
         pass                       # only a convenience (the interface language)
 
 
-class App(Pages, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
+class App(Pages, MacroPage, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
     """Main window. ``self.v`` holds one Tk variable per editable setting of the selected slot."""
 
     def __init__(self):
@@ -76,6 +78,8 @@ class App(Pages, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
         self.pad_down = set()    # buttons currently held on the real controller
         self.pad_axes = {}       # js axis number -> value
         self.press_t = {}        # button -> time of the last press (ripple animation)
+        self.pad_log = collections.deque(maxlen=64)   # (time, button, down) of the latest presses and releases
+        self.lit_until = {}      # button -> time it stays lit (an extra while its macro plays)
         self._remapped = set()
         self._closing = False
         self.conn = None         # connection badge state of the last successful read
@@ -138,6 +142,7 @@ class App(Pages, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
         else:
             self.xr_card.pack(side="left", fill="both", expand=True, padx=int(6 * self.s), pady=int(6 * self.s))
         self.map_help.configure(text=self.map_help_text())
+        self.show_dinput_hint()
         self.build_map_chips()
         if self.sel_btn not in self.buttons:
             self.sel_btn = "A"
@@ -145,6 +150,7 @@ class App(Pages, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
 
     def destroy(self):
         self._closing = True
+        self.end_probe_now()
         if self.model.knock:                     # the GUI kept the controller in config mode: give it back
             device.leave_config_mode()
         for job in self.tk.splitlist(self.tk.call("after", "info")):   # timers would outlive the window
@@ -283,7 +289,8 @@ class App(Pages, ControllerView, Editor, DeviceSync, PadInput, tk.Tk):
             self.preview_tip.bind(widget, _("Não é possível ler nem restaurar backups no DInput sem fio.") + " " + reconnect)
         self.preview_tip.bind(self.home_canvas, _("Teste os botões e analógicos aqui.") + " " + reconnect)
         builders = {"buttons": self._p_buttons, "sticks": self._p_sticks, "triggers": self._p_triggers,
-                    "rumble": self._p_rumble, "gyro": self._p_gyro, "leds": self._p_leds, "profile": self._p_profile}
+                    "rumble": self._p_rumble, "gyro": self._p_gyro, "leds": self._p_leds, "macros": self._p_macros,
+                    "profile": self._p_profile}
         for title, key in SECTIONS:
             page = tk.Frame(body, bg=BG)
             top = tk.Frame(page, bg=BG, height=int(46 * s))

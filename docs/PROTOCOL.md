@@ -172,8 +172,15 @@ Verified on an Ultimate 2 Wireless (firmware 1.10) through its 2.4G receiver (1.
 ms each (all buttons, d-pad diagonals, button combinations, the 8 directions of both sticks); 3 cycles 300 ms apart;
 LT/RT as bits; looping macros, started and stopped by their button, also after other macros played; profiles 1 and 2
 with their own macros, which survived switching the controller off and on. A macro saved by the official app read back
-as written here, byte for byte, apart from the count above and the bytes after the last step. Not tried: the Switch and
-Android modes.
+as written here, byte for byte, apart from the count above and the bytes after the last step.
+
+The firmware plays the steps from the area of its current `gamepad_mode`, not from the record's byte: in XInput, a
+record whose byte was set to 1 still played the XInput steps, with other steps written in mode 1's area. Over
+Bluetooth (Android) the controller does not use custom profiles: the profile button does not switch, and a macro on
+Down in profile 1 played nothing (Down went through as itself). Mode 1's area for slot 2, macro 0 holds no macro: it
+is the controller's Bluetooth pairing store (the host adapter's address, bytes reversed, then key material; after a
+Bluetooth session the firmware appended a new entry), so writing or erasing it would wipe the pairings. Not tried: the
+Switch mode.
 
 ## Live input
 

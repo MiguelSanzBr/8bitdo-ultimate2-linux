@@ -4,7 +4,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 
 from . import theme
-from .drawing import hex_to_hsv, hsv_to_hex, rounded, rr_points
+from .drawing import hex_to_hsv, hsv_to_hex, mix, rounded, rr_points
 from .i18n import _
 from .theme import ACCENT, FG, LINE, MUTED, TILE, TILE_HI
 
@@ -65,6 +65,7 @@ class Pill(tk.Canvas):
         self.text, self.font_, self.s, self.radius = text, font, s, radius
         self.fill, self.fg, self.hover, self.base, self.dot = fill, fg, hover, fill, dot
         self.dot_fill = "#000000"
+        self.ring = 0                # 0..1: strength of an accent border drawn around it (a pulse)
         self.enabled, self.cmd = True, cmd
         self.bind("<Configure>", lambda e: self.draw())
         if cmd:
@@ -99,6 +100,9 @@ class Pill(tk.Canvas):
         self.delete("all")
         rounded(self, 1, 1, w - 1, h - 1, r, fill=self.fill if self.enabled else theme.DISABLED_FILL,
                 outline="" if self.enabled else LINE, dash=() if self.enabled else (3, 3))
+        if self.ring:
+            bw = max(1, round(2 * self.s))
+            rounded(self, bw, bw, w - bw, h - bw, r - bw, fill="", outline=mix(self.fill, ACCENT, self.ring), width=bw)
         cx = (w + self.dot_w) / 2
         if self.dot:
             d = 7 * self.s
@@ -133,8 +137,9 @@ def panel(parent, s, fill=TILE, radius=14, padx=18, pady=14):
     return c, inner
 
 
-def field(parent, var, width, font, s):
-    """Rounded text field; returns the Entry (its master is the rounded canvas to pack)."""
+def field(parent, var, width, font, s, placeholder=None):
+    """Rounded text field; returns the Entry (its master is the rounded canvas to pack). ``placeholder``: grey text
+    shown while it is empty and not being typed in."""
     probe = tkfont.Font(root=parent, font=font)
     w, h = probe.measure("0" * width) + int(28 * s), probe.metrics("linespace") + int(16 * s)
     c = tk.Canvas(parent, width=w, height=h, bg=parent["bg"], highlightthickness=0)
@@ -142,6 +147,19 @@ def field(parent, var, width, font, s):
     e = tk.Entry(c, textvariable=var, width=width, bg=TILE_HI, fg=FG, insertbackground=FG, relief="flat",
                  font=font, highlightthickness=0, borderwidth=0)
     c.create_window(w / 2, h / 2, window=e)
+    if placeholder:              # a label over the entry, never in it: the variable stays empty
+        hint = tk.Label(e, text=placeholder, bg=TILE_HI, fg=MUTED, font=font, anchor="w", padx=0, pady=0)
+        hint.bind("<Button-1>", lambda _e: e.focus_set())
+
+        def sync(*_a):
+            if var.get() or e.focus_get() is e:
+                hint.place_forget()
+            else:
+                hint.place(x=0, rely=.5, anchor="w")
+        var.trace_add("write", sync)
+        e.bind("<FocusIn>", sync, add=True)
+        e.bind("<FocusOut>", sync, add=True)
+        sync()
     return e
 
 

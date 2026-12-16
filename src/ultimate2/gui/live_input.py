@@ -193,6 +193,9 @@ class PadInput:
                 self._pad_set("LT" if number == 2 else "RT", value > 0, init)
 
     def _pad_set(self, name, down, init):
-        if down and name not in self.pad_down and not init:
-            self.press_t[name] = time.time()
+        if not init and down != (name in self.pad_down):
+            now = time.time()
+            if down:
+                self.press_t[name] = now
+            self.pad_log.append((now, name, down))      # for spotting a macro by its timing
         (self.pad_down.add if down else self.pad_down.discard)(name)

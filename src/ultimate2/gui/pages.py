@@ -2,7 +2,7 @@
 import tkinter as tk
 
 from . import i18n, theme
-from .. import config
+from .. import config, models
 from .catalog import COMBO_BUTTONS, GYRO_KEYS, KEY_NAMES_FOR, LED_TARGETS, SECTIONS
 from .drawing import rounded
 from .geometry import HEIGHT, HOME_OFFSET, WIDTH
@@ -55,10 +55,10 @@ class Pages:
         tk.Label(r, text=label, bg=parent["bg"], fg=FG, font=theme.font(10)).pack(side="left")
         Toggle(r, var, self.s).pack(side="right")
 
-    def chips(self, parent, var, options, cols, pick=None, selected=None):
+    def chips(self, parent, var, options, cols, pick=None, selected=None, gap=3, uniform=None):
         """Grid of selectable chips bound to a variable (options: list of ``(value, label)``); returns ``(grid, trace)``
         so a grid can be rebuilt. ``pick(value)`` replaces setting the variable on a click and
-        ``selected(current, value)`` says which chips are lit."""
+        ``selected(current, value)`` says which chips are lit. ``uniform``: every column as wide as the widest."""
         pick = pick or var.set
         selected = selected or (lambda current, value: str(current) == str(value))
         s = self.s
@@ -67,10 +67,10 @@ class Pages:
         labels = []
         for i, (value, text) in enumerate(options):
             c = Pill(grid, text, s, cmd=lambda v=value: pick(v), font=theme.font(9), radius=10, padx=10, pady=6)
-            c.grid(row=i // cols, column=i % cols, sticky="ew", padx=int(3 * s), pady=int(3 * s))
+            c.grid(row=i // cols, column=i % cols, sticky="ew", padx=int(gap * s), pady=int(gap * s))
             labels.append((value, c))
         for col in range(cols):
-            grid.columnconfigure(col, weight=1)
+            grid.columnconfigure(col, weight=1, uniform=uniform or "")
 
         def paint(*_):
             for value, c in labels:
@@ -92,8 +92,16 @@ class Pages:
                                      highlightthickness=0)
         self.home_canvas.pack()
         self.home_items = self.draw_controller(self.home_canvas, "home", ox=HOME_OFFSET)
-        tk.Label(page, text=_("Aperte os botões do controle: eles acendem aqui."), bg=BG, fg=MUTED,
-                 font=theme.font(8)).pack()
+        self.macro_live = tk.Label(page, bg=BG, fg=ACCENT, font=theme.font(10, "bold"))   # "▶ Macro 1 · …" while one plays
+        self.macro_live.pack()
+        self.home_hint = tk.Label(page, text=_("Aperte os botões do controle: eles acendem aqui."), bg=BG, fg=MUTED,
+                                  font=theme.font(8))
+        self.home_hint.pack()
+        self.dinput_hint = tk.Label(page, text=_("PR, PL, L4 e R4 sem função só acendem no modo DInput: desligue o controle "
+                                                 "e ligue-o segurando B + Home. Para editar e gravar (macros também), "
+                                                 "volte ao XInput ligando-o só com Home."),
+                                    bg=BG, fg=MUTED, font=theme.font(8), wraplength=int(760 * s))
+        self.dinput_hint.pack()
         self.pill = tk.Canvas(page, height=int(22 * s), bg=BG, highlightthickness=0)      # connection badge
         self.pill.pack(pady=int(8 * s))
         self.set_connected(False)
@@ -275,6 +283,7 @@ class Pages:
     def set_preview_only(self, on):
         self.preview_only = on
         self.preview_tip.hide()
+        self.show_dinput_hint()
         self.home_canvas.itemconfigure("callout", state="disabled" if on else "normal")
         for button in (*self.slot_btns, *self.backup_buttons):
             button.set_enabled(not on)
@@ -284,6 +293,13 @@ class Pages:
         if on and self.page != "home":
             self.show("home")
 
+    def show_dinput_hint(self):
+        """The DInput tip on the home page: Ultimate 2 only (it has the mode), hidden once it is in DInput."""
+        if self.model is models.ULTIMATE2 and not self.preview_only:
+            self.dinput_hint.pack(after=self.home_hint)
+        else:
+            self.dinput_hint.pack_forget()
+
     def show(self, name):
         if self.preview_only and name != "home":
             return
@@ -291,6 +307,8 @@ class Pages:
             page.pack_forget()
         self.pages[name].pack(fill="both", expand=True)
         self.page = name
+        if name == "macros" and self.macro_data is None:
+            self.read_macros()
 
     def select_slot(self, i, gather=True):
         if self.preview_only:
@@ -301,6 +319,7 @@ class Pages:
         if self.doc:
             self.load()
         self.refresh_slots()
+        self.refresh_macros()
 
     def refresh_slots(self):
         """Profile chips (● = active on the controller) and the 'not active' banner."""

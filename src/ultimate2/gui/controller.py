@@ -239,6 +239,10 @@ class ControllerView:
             c.create_oval(P(x - 6, y - 6, x + 6, y + 6), **stroke)
             for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)):
                 c.create_line(P(x + dx * 9, y + dy * 9, x + dx * 13, y + dy * 13), width=w, **ink)
+        elif kind == "macros":                         # a play triangle before three steps
+            c.create_polygon(P(x - 14, y - 9, x - 4, y, x - 14, y + 9), fill="", **stroke)
+            for dy in (-8, 0, 8):
+                c.create_line(P(x + 1, y + dy, x + 14, y + dy), width=w, **ink)
         else:  # profile
             c.create_oval(P(x - 5, y - 13, x + 5, y - 3), **stroke)
             c.create_arc(P(x - 11, y - 1, x + 11, y + 21), start=0, extent=180, style="arc", **stroke)
@@ -261,7 +265,7 @@ class ControllerView:
             fn = self.v["keys"][name].get() if name in DISPLAY and not self.preview_only else name
             level = self.trigger_level(fn)
             outputs = set(fn.split("+"))                # a combo lights when all its functions arrive
-            if name in self.pad_down or outputs <= self.pad_down:
+            if name in self.pad_down or outputs <= self.pad_down or now < self.lit_until.get(name, 0):
                 st = (ACCENT, ACCENT, BG)
             elif level and level > .02:
                 st = (mix(p["base"][0], ACCENT, level), ACCENT, p["base"][2])
@@ -330,6 +334,7 @@ class ControllerView:
     def animate(self):
         """Live LED preview, button presses and stick motion on the visible controller drawing."""
         now = time.time()
+        self.watch_macros(now)
         visible = {"home": "home", "buttons": "map", "leds": "leds"}.get(self.page)
         frame = led_frame(self.v["theme"].get(), self.colors, self.v["hot_speed"].get(), now) if self.colors else None
         for c, (parts, mode) in self.ctrl.items():

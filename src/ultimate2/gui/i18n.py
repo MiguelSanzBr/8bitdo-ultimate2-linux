@@ -161,4 +161,51 @@ EN = {
         "Connect the USB cable (switch on D) once so the program keeps and shows the configuration.",
     "Bateria: {}%.": "Battery: {}%.",
     "Bluetooth: somente leitura.": "Bluetooth: read-only.",
+    "Macros": "Macros",
+    "Macro": "Macro",
+    "Macro {}": "Macro {}",
+    "Gravar no controle": "Write to controller",
+    "Ler do controle": "Read from controller",
+    "Disparar com o botão": "Triggered by",
+    "Repetições": "Repeats",
+    "Até apertar de novo": "Until pressed again",
+    "Intervalo entre repetições": "Pause between repeats",
+    "Apagar esta macro": "Delete this macro",
+    "Passos": "Steps",
+    "+ Passo": "+ Step",
+    "Duplicar": "Duplicate",
+    "Remover": "Remove",
+    "Duração do passo": "Step duration",
+    "Botões apertados neste passo": "Buttons held in this step",
+    "Macros lidas do controle.": "Macros read from the controller.",
+    "Lendo as macros…": "Reading the macros…",
+    "Lendo as macros do controle…": "Reading the macros from the controller…",
+    "Gravando as macros…": "Writing the macros…",
+    "✓ Macros gravadas no controle e verificadas.": "✓ Macros written to the controller and verified.",
+    "As macros só podem ser editadas no modo XInput: desligue o controle e ligue-o só com Home.":
+        "Macros can only be edited in XInput mode: switch the controller off and on again with Home alone.",
+    "Este controle não tem macros editáveis aqui.": "This controller has no macros to edit here.",
+    "As macros tocam quando o perfil está ativo no controle e você aperta o botão escolhido.":
+        "A macro plays when its profile is active on the controller and you press its button.",
+    "Há mudanças não gravadas.": "There are unwritten changes.",
+    "Esta macro está vazia: clique em + Passo para começar.": "This macro is empty: click + Step to start.",
+    "PR, PL, L4 e R4 sem função só acendem no modo DInput: desligue o controle e ligue-o segurando B + Home. Para "
+    "editar e gravar (macros também), volte ao XInput ligando-o só com Home.":
+        "PR, PL, L4 and R4 without a function only light up in DInput mode: switch the controller off and on again "
+        "holding B + Home. To edit and write (macros too), go back to XInput by switching it on with Home alone.",
+    "Pressionar botão": "Press a button",
+    "Pressionar botões": "Press buttons",
+    "ex.: nome do jogo": "e.g. game name",
+    "Aperte no controle…": "Press it on the controller…",
+    "pausa": "pause",
+    "repete até apertar de novo": "repeats until pressed again",
+    "Nenhum botão apertado.": "No button pressed.",
+    "Nenhum botão apertado. PR, PL, L4 e R4 só são reconhecidos com um perfil custom ativo no controle (LED do perfil "
+    "aceso); ou escolha-os na lista.":
+        "No button pressed. PR, PL, L4 and R4 are only recognised with a custom profile active on the controller "
+        "(profile LED on); or pick them in the list.",
+    "Preparando o controle…": "Getting the controller ready…",
+    "Restaurando os botões do perfil…": "Putting the profile's buttons back…",
+    "Duas macros do Perfil {} usam o mesmo botão: escolha outro botão para uma delas.":
+        "Two macros of Profile {} use the same button: pick another button for one of them.",
 }

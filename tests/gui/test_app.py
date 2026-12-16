@@ -28,7 +28,7 @@ def test_startup_timer_fires_read_and_pad_thread(fake, monkeypatch):
 
 
 def test_construction_state_and_pages(app):
-    assert set(app.pages) == {"home", "buttons", "sticks", "triggers", "rumble", "gyro", "leds", "profile"}
+    assert set(app.pages) == {"home", "buttons", "sticks", "triggers", "rumble", "gyro", "leds", "macros", "profile"}
     assert len(app.slot_btns) == 3 and app.s >= 1.0
     assert set(app.v["keys"]) and "theme" in app.v and app.font is theme.font
 

@@ -252,7 +252,17 @@ class DeviceSync:
                 self.set_preview_only(False)
             self.check_conflict()
             self.keep_d(cfg)
+            self.forget_macros()
         self.run("" if retry else _("Lendo do controle…"), job, done, quiet=retry, fail=fail, knock=True)
+
+    def forget_macros(self, force=False):
+        """The record changed: read the macros again (the home page spots them playing; read_macros waits for this
+        worker). Unwritten edits survive a plain re-read (a controller back from sleep), not a restored backup."""
+        if self.macro_dirty and not force:
+            return self.refresh_macros()
+        self.macro_data, self.macro_dirty = None, set()
+        self.refresh_macros()
+        self.read_macros()
 
     def schedule_retry(self):
         self._retry_job = self.after(theme.RETRY_MS, lambda: self.read_device(True))
@@ -382,5 +392,6 @@ class DeviceSync:
             self.doc = config.decode(data, self.model.layout or None)
             self.keep_d(data)
             self.load()
+            self.forget_macros(force=True)
             self.set_status(_("Backup restaurado e verificado."))
         self.run(_("Restaurando…"), job, done)

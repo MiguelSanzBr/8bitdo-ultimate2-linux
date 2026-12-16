@@ -2,7 +2,7 @@
 from .. import config
 
 SECTIONS = [("Botões", "buttons"), ("Analógicos", "sticks"), ("Gatilhos", "triggers"), ("Vibração", "rumble"),
-            ("Giroscópio", "gyro"), ("LEDs", "leds"), ("Perfil", "profile")]
+            ("Giroscópio", "gyro"), ("LEDs", "leds"), ("Macros", "macros"), ("Perfil", "profile")]
 
 # functions a button can be remapped to, in display order
 KEY_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3", "Select", "Start", "Home", "Menu", "Screenshot",
@@ -25,8 +25,9 @@ LED_TARGETS = [("dyn_color", "Dinâmico · cor", 2), ("dyn_bg", "Dinâmico · fu
 
 
 def sections(model):
-    """The pages ``model`` (:mod:`ultimate2.models`) has: no gyro or LED page where it lacks them."""
-    return [x for x in SECTIONS if (model.gyro or x[1] != "gyro") and (model.leds or x[1] != "leds")]
+    """The pages ``model`` (:mod:`ultimate2.models`) has: no gyro, LED or macro page where it lacks them."""
+    return [x for x in SECTIONS if (model.gyro or x[1] != "gyro") and (model.leds or x[1] != "leds")
+            and (model.macro_steps or x[1] != "macros")]
 
 
 # names printed on each controller where they differ from the internal ones (the Ultimate Bluetooth prints P1/P2)
