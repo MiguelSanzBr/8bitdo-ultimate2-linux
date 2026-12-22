@@ -60,7 +60,7 @@ read. Details in
 
 ## Web version
 
-The same configurator also runs in the browser, with nothing to install: <https://miguelsanzbr.github.io/8bitdo-ultimate2-linux/> (Chrome, Edge or another Chromium browser, because it talks to the device through WebHID). From the terminal, `u2gui web` opens it. Its source is in [`web/`](web/) (React + TypeScript); its tests run in `.github/workflows/web.yml` and the deploy in `.github/workflows/pages.yml`.
+A smaller version of the configurator, for the Ultimate 2 only, also runs in the browser, with nothing to install: <https://miguelsanzbr.github.io/8bitdo-ultimate2-linux/> (Chrome, Edge or another Chromium browser, because it talks to the device through WebHID). From the terminal, `u2gui web` opens it. Its source is in [`web/`](web/) (React + TypeScript); its tests run in `.github/workflows/web.yml` and the deploy in `.github/workflows/pages.yml`, on every change to `web/` on `main`. It is versioned apart from the app: the macro editor, button combos, the wireless DInput preview and the other controllers are only in `u2ctl` / `u2gui` ([what is ported](web/README.en.md#ported-and-not-ported)).
 
 ## Install
 
