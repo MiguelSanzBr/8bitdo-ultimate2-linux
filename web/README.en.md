@@ -68,8 +68,9 @@ background tab), and Chrome, to answer it, keeps the joystick open and read. The
 opened and stops on disconnect. If the controller does not answer, the screen asks you to move a stick or press a
 button and, if it keeps failing, to reconnect the controller.
 
-**This is a hypothesis.** It has not been validated on the real controller. On Windows the expectation is that the
-XInput driver already polls and the drain is not even needed, but that has not been checked either.
+Tested in Brave (Flatpak) with the controller on the 2.4G dongle: the browser opened `js0`, and the config was read and
+written. Another program also had `js0` open, so **it is not proven that the browser's drain is enough on its own**. On
+Windows the expectation is that the XInput driver already polls, but that has not been checked.
 
 ### Live button feedback
 
@@ -216,16 +217,15 @@ and an English UI.
 ## Known limits
 
 - Desktop Chrome and Edge only (WebHID). Other browsers get a warning and the demo mode.
-- Draining via `getGamepads()` is a hypothesis and **has not been validated on hardware**. Chrome may only expose the
-  gamepad after a button press, and in a background tab `setInterval` is throttled to once per second. If it stalls,
+- Draining via `getGamepads()` has not been proven on its own on hardware (see the XInput quirk). Chrome may only expose
+  the gamepad after a button press, and in a background tab `setInterval` is throttled to once per second. If it stalls,
   replug.
-- **This web version has not run against the real controller yet.** Everything was tested against the simulated
-  controller, a port of the Python `tests/fake_device.py`. The protocol itself was verified on hardware (firmware 1.10,
-  wired) by the Linux project.
-- Live button feedback was only tested with a fake `getGamepads()` (unit and E2E), **not with the real controller**.
-  The `standard` mapping in Switch mode and the Home index depend on Chrome recognising the controller.
-- Macros, combos and the DInput preview have also only run against simulated data; their bytes were checked against the
-  Python code's. The 2.4G dongle was tested by the Linux project, not by this version.
+- In the Flatpak Brave the gamepad only showed up after turning the controller off and on with the browser already open
+  (the sandbox cannot see `/run/udev`). Until then the drawing does not light up.
+- Tested on the real controller only on Linux, in XInput, through the 2.4G dongle (firmware 1.10): reading, writing and
+  deleting a macro and a combo, and live button feedback. **Not tested on hardware:** cable, Switch mode, the DInput
+  preview, Windows and macOS.
+- The `standard` mapping in Switch mode and the Home index depend on Chrome recognising the controller.
 - As in Python, answers are matched by command only, not by offset. A late answer for another chunk could land in the
   wrong place; the final read-back catches that when writing, but not on the initial read.
 - Deliberate differences from Python: ranges checked before encoding, a name that does not fit in 32 bytes is rejected

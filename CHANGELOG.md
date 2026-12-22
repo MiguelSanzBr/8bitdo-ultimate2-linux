@@ -5,8 +5,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 * Web version: a **Macros** panel (the four macros of each profile, written and read back with the other changes),
-  several functions at once on PR, PL, L4 and R4, and the wireless DInput preview (#35). Checked against the simulated
-  controller only.
+  several functions at once on PR, PL, L4 and R4, and the wireless DInput preview (#35). Macros and
+  combos were checked on a controller, through the 2.4G dongle; the DInput preview was not.
 
 ## 0.1.0-beta.9 — 2026-12-16
 

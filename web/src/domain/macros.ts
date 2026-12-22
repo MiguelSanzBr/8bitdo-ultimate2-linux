@@ -63,9 +63,9 @@ export function decodeSteps(data: Uint8Array): MacroStep[] {
     return {
       ms: v.getUint16(o, true),
       buttons: STEP_BUTTONS.filter((b) => keys & (COMBO_KEYS[b] as number)),
-      trigger: v.getUint16(o + 4, true),
       ls: [v.getUint8(o + 6), v.getUint8(o + 7)],
       rs: [v.getUint8(o + 8), v.getUint8(o + 9)],
+      trigger: v.getUint16(o + 4, true),
     }
   })
 }

@@ -66,8 +66,9 @@ segundo plano), e o Chrome, pra responder isso, mantém o joystick aberto e lido
 e desliga no disconnect. Se o controle não responder, a tela pede pra mexer um analógico ou apertar um botão e, se
 continuar, reconectar o controle.
 
-**Isso é hipótese.** Não foi validado com o controle de verdade. No Windows a expectativa é q o próprio driver XInput
-já faça o polling e o dreno nem seja necessário, mas isso também não foi conferido.
+Testado no Brave (Flatpak) com o controle no dongle 2.4G: o navegador abriu o `js0` e a config foi lida e gravada. Outro
+programa também tava com o `js0` aberto, então **não tá provado q o dreno do navegador basta sozinho**. No Windows a
+expectativa é q o próprio driver XInput já faça o polling, mas isso não foi conferido.
 
 ### Botões acendendo ao vivo
 
@@ -212,15 +213,14 @@ inteiro como o `u2ctl apply`) e interface em inglês.
 ## Limitações conhecidas
 
 - Só Chrome e Edge no desktop (WebHID). Nos outros a página avisa e oferece o modo demo.
-- O dreno via `getGamepads()` é hipótese e **não foi validado no hardware**. O Chrome pode só expor o gamepad depois de
-  um botão apertado, e com a aba em segundo plano o `setInterval` é limitado a 1 vez por segundo. Se travar, reconecte.
-- **Essa versão web ainda não rodou contra o controle de verdade.** Tudo foi testado contra o controle simulado, q é
-  porta do `tests/fake_device.py` do Python. O protocolo em si foi verificado no hardware (firmware 1.10, cabo) pelo
-  projeto Linux.
-- Os botões acendendo ao vivo só foram testados com `getGamepads()` falso (unitário e E2E), **não com o controle de
-  verdade**. O mapping `standard` no modo Switch e o índice do Home dependem do Chrome reconhecer o controle.
-- Macros, combos e a prévia do DInput também só rodaram contra dados simulados; os bytes foram conferidos com os do
-  código Python. O dongle 2.4G foi testado pelo projeto Linux, não por essa versão.
+- O dreno via `getGamepads()` ainda não foi provado sozinho no hardware (ver a pegadinha do XInput). O Chrome pode só
+  expor o gamepad depois de um botão apertado, e com a aba em segundo plano o `setInterval` é limitado a 1 vez por
+  segundo. Se travar, reconecte.
+- No Brave em Flatpak o gamepad só apareceu depois de desligar e ligar o controle com o navegador já aberto (o sandbox
+  não enxerga o `/run/udev`). Até lá o desenho não acende.
+- Testado no controle de verdade só no Linux, em XInput, pelo dongle 2.4G (firmware 1.10): ler, gravar e apagar macro e
+  combo, e os botões acendendo ao vivo. **Sem teste no hardware:** cabo, modo Switch, a prévia do DInput, Windows e macOS.
+- O mapping `standard` no modo Switch e o índice do Home dependem do Chrome reconhecer o controle.
 - Como no Python, a resposta é casada só pelo comando, não pelo offset. Uma resposta atrasada de outro pedaço pode
   entrar no lugar errado; a releitura final pega isso na gravação, mas não na leitura inicial.
 - Diferenças em relação ao Python, de propósito: faixas conferidas antes do encode, nome q não cabe em 32 bytes é
