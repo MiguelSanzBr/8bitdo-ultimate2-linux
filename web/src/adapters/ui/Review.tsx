@@ -1,7 +1,9 @@
 // Confirmação explícita: lista cada campo q vai mudar (antes -> depois) antes de qualquer escrita.
 import type { Plan } from '../../application/config-session'
 import type { ConfigDoc } from '../../domain/types'
+import { macroSummary } from '../../domain/macros'
 import { themeLabel } from './Editor'
+import { printed } from './fields'
 import { ICONS } from './icons'
 
 const at = (doc: unknown, path: string) => String(path.split('/').reduce((n, k) => (n as Record<string, unknown>)[k], doc))
@@ -37,6 +39,9 @@ export function Review({ plan, doc, theme, onConfirm, onCancel }: Props) {
         <p id="review-text">Isso grava no controle e salva na flash. Depois a página relê tudo pra conferir.</p>
         <ul className="changes">
           {plan.changed.map((p) => <Change key={p} what={label(p)} before={at(before, p)} after={at(doc, p)} />)}
+          {plan.macros.map((m) => (
+            <Change key={`${m.slot}-${m.index}`} what={`Perfil ${m.slot + 1} · Macro ${m.index + 1}`} before={macroSummary(m.before, printed)} after={macroSummary(m.after, printed)} />
+          ))}
           {plan.theme !== null && <Change what="Tema de LED" before={themeLabel(theme)} after={themeLabel(plan.theme)} />}
         </ul>
         <div className="dialog-actions">

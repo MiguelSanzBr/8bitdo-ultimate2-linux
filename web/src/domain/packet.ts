@@ -17,6 +17,12 @@ export const CMD_REPORT = 7
 export const CMD_SET_THEME = 0x40
 export const CMD_GET_THEME = 0x41
 export const CMD_INFO = 0x0100
+// passos das macros, na flash fora do registro: sub = gamepad_mode << 8 | perfil, offset = macro * MACRO_AREA + posição
+export const CMD_MACRO_READ = 0x102
+export const CMD_MACRO_WRITE = 0x103
+export const CMD_MACRO_ERASE = 0x104
+export const MACRO_AREA = 4096
+export const MACRO_CHUNK = 32
 // sub-comando do CMD_COMMIT q grava o registro na flash
 export const COMMIT_KEY = 0x123
 // tema de LED ativo, global, não é por perfil
@@ -56,6 +62,13 @@ export function buildRequest(cmd: number, { sub = 0, data = new Uint8Array(), to
   v.setUint32(10, total, true)
   v.setUint32(14, offset, true)
   pkt.set(body, 18)
+  return pkt
+}
+
+// no erase o tamanho é um u32 onde os outros pedidos levam len e crc
+export function buildMacroErase(sub: number, offset: number): Uint8Array {
+  const pkt = buildRequest(CMD_MACRO_ERASE, { sub, offset, withCrc: false })
+  new DataView(pkt.buffer).setUint32(6, MACRO_AREA, true)
   return pkt
 }
 

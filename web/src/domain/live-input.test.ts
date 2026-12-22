@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { IDLE, pickPad, readPad } from './live-input'
+import { IDLE, parseDinput, pickPad, readPad } from './live-input'
 import type { PadReading } from './live-input'
 
 // layout standard do W3C: 17 botões, 6 e 7 são os gatilhos analógicos, eixos 0-1 esquerdo e 2-3 direito
@@ -62,5 +62,35 @@ describe('pickPad', () => {
     expect(pickPad([null, other])).toBe(other)
     expect(pickPad([null, null])).toBeNull()
     expect(pickPad([])).toBeNull()
+  })
+})
+
+describe('parseDinput', () => {
+  const report = (over: Record<number, number> = {}, size = 12) => {
+    const r = new Uint8Array(size)
+    r.set([1, 0x0f, 127, 127, 127, 127])
+    for (const [i, v] of Object.entries(over)) r[Number(i)] = v
+    return r
+  }
+
+  it('parado; tamanho ou id errado não é report', () => {
+    expect(parseDinput(report())).toEqual({ input: IDLE, battery: null })
+    expect(parseDinput(report({}, 13))).toBeNull()
+    expect(parseDinput(report({ 0: 2 }))).toBeNull()
+  })
+
+  // espelha test_protocol.test_parse_dinput_buttons
+  it.each([
+    [8, 0x01, 'A'], [8, 0x02, 'B'], [8, 0x04, 'P1'], [8, 0x08, 'X'], [8, 0x10, 'Y'], [8, 0x20, 'P2'], [8, 0x40, 'LB'], [8, 0x80, 'RB'],
+    [9, 0x04, 'Select'], [9, 0x08, 'Start'], [9, 0x10, 'Home'], [9, 0x20, 'L3'], [9, 0x40, 'R3'], [10, 0x01, 'P3'], [10, 0x02, 'P4'],
+  ])('byte %i bit %i é %s', (at, bit, name) => {
+    expect(parseDinput(report({ [at]: bit }))?.input.pressed).toEqual([name])
+  })
+
+  it('d-pad, analógicos, gatilhos e bateria', () => {
+    expect(parseDinput(report({ 1: 1 }))?.input.pressed).toEqual(['Up', 'Right'])
+    const s = parseDinput(report({ 2: 0, 3: 255, 6: 255, 7: 51, 14: 0x80 | 73 }, 34))
+    expect(s).toEqual({ input: { ...IDLE, left: [-1, 1], rt: 1, lt: 0.2 }, battery: 73 })
+    expect(parseDinput(report({ 14: 120 }, 34))?.battery).toBeNull()
   })
 })

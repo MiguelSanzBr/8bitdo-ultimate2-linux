@@ -45,7 +45,7 @@ export const DPAD_ARMS = (['Up', 'Right', 'Down', 'Left'] as const).map((part, i
 })
 
 export const STICKS: Pt[] = [[93, 106], [281, 177]]
-// botões redondos: x, y, raio, legenda e o botão q acende (o ★ não aparece no Gamepad API)
+// botões redondos: x, y, raio, legenda e o botão q acende (o ★ não chega nem pelo Gamepad API nem no DInput)
 export const ROUND: [number, number, number, string, LivePart | null][] = [
   [347, 73, 15, 'Y', 'Y'], [347, 136, 15, 'A', 'A'], [316, 104, 15, 'X', 'X'], [379, 104, 15, 'B', 'B'],
   [162, 67, 10, '−', 'Select'], [277, 67, 10, '+', 'Start'], [220, 67, 14, '', 'Home'], [250, 99, 10, '★', null],
@@ -54,7 +54,7 @@ export const ROUND: [number, number, number, string, LivePart | null][] = [
 export const DECOR: [number, number, number, number][] = [[180, 89, 200, 109], [207, 113, 233, 125], [219, 98, 221, 100],
   ...[147, 156, 165].map((y): [number, number, number, number] => [219, y - 1, 221, y + 1])]
 export const DECOR_SQUARE = [186, 95, 194, 103] as const
-export const PADDLES: [number, number, number, number, string][] = [[176, 300, 210, 316, 'PL'], [230, 300, 264, 316, 'PR']]
+export const PADDLES: [number, number, number, number, string, LivePart][] = [[176, 300, 210, 316, 'PL', 'P2'], [230, 300, 264, 316, 'PR', 'P1']]
 // texto dos ombros: x, y, legenda
 export const SHOULDER_TEXT: [number, number, string][] = [[112, 13, 'LT'], [328, 13, 'RT'], [96, 27, 'LB'], [344, 27, 'RB'],
   [152, 19, 'L4'], [288, 19, 'R4']]
@@ -93,7 +93,7 @@ export function arc(cx: number, cy: number, r: number, start: number, extent: nu
   return `M${xy(p(start))}A${r} ${r} 0 0 0 ${xy(p(start + extent))}`
 }
 
-export type PanelKey = 'buttons' | 'sticks' | 'triggers' | 'leds' | 'profile'
+export type PanelKey = 'buttons' | 'sticks' | 'triggers' | 'leds' | 'macros' | 'profile'
 
 export interface Callout {
   label: string

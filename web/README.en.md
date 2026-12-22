@@ -68,8 +68,9 @@ background tab), and Chrome, to answer it, keeps the joystick open and read. The
 opened and stops on disconnect. If the controller does not answer, the screen asks you to move a stick or press a
 button and, if it keeps failing, to reconnect the controller.
 
-**This is a hypothesis.** It has not been validated on the real controller. On Windows the expectation is that the
-XInput driver already polls and the drain is not even needed, but that has not been checked either.
+Tested in Brave (Flatpak) with the controller on the 2.4G dongle: the browser opened `js0`, and the config was read and
+written. Another program also had `js0` open, so **it is not proven that the browser's drain is enough on its own**. On
+Windows the expectation is that the XInput driver already polls, but that has not been checked.
 
 ### Live button feedback
 
@@ -190,16 +191,25 @@ commit, read-back verification, `.bin` backup.
 
 Editable on screen: profiles (create with the app defaults, rename), the 22 buttons, stick dead zone and range,
 trigger ranges, the 8 options (invert axes, swap sticks/triggers/d-pad, trigger rumble), LED theme and the dynamic
-theme colours.
+theme colours. PR, PL, L4 and R4 can also send several functions at once (`A+B`).
+
+Macros (XInput only): the four of each profile, with name, button, repeats, interval and steps (duration and buttons).
+The steps are read from flash when the panel opens and written in the same review as everything else: the old macro is
+switched off, the steps are written and read back, and only then the record enables the new one (port of `macros.py`).
+
+Wireless DInput (controller powered on with B + Home): only shows what is pressed, PR/PL/L4/R4 included, and the
+battery. That mode has no config channel and the page sends nothing to the controller.
 
 The screen follows the desktop app's layout: the same controller drawing (ported from `geometry.py` to SVG) with
-clickable callouts that jump to the field, one tile per category (Buttons, Sticks, Triggers, LEDs, Profile), profile
+clickable callouts that jump to the field, one tile per category (Buttons, Sticks, Triggers, LEDs, Macros, Profile), profile
 tabs on top and a bar with the number of staged changes. Light and dark themes, following the system with a toggle.
 With staged changes the browser asks before closing or reloading the tab, and everything works from the keyboard (Tab
 shows focus, there is a skip-to-content link and the review keeps focus inside the dialog).
 
-Not ported (bytes are preserved, there is just no screen): macro editor, gyro (six-axis), rumble strength, trigger
-rumble range, hotwheel colours and the 24 custom LEDs, changing `gamepad_mode`. Also left out: edition/colourway query
+Not ported (bytes are preserved, there is just no screen): gyro (six-axis), rumble strength, trigger
+rumble range, hotwheel colours and the 24 custom LEDs, changing `gamepad_mode`. Also left out: recording a macro or picking its
+button by pressing it on the controller, the "macro playing" hint, `u2ctl`'s macro JSON (the `.bin` backup has no macro
+steps either), edition/colourway query
 (`81 05`), status of the controller behind the dongle (battery), active profile polling, backup restore (use
 `u2ctl restore`), partial writes (`changed_span`; this writes the whole record like `u2ctl apply`)
 and an English UI.
@@ -207,15 +217,15 @@ and an English UI.
 ## Known limits
 
 - Desktop Chrome and Edge only (WebHID). Other browsers get a warning and the demo mode.
-- Draining via `getGamepads()` is a hypothesis and **has not been validated on hardware**. Chrome may only expose the
-  gamepad after a button press, and in a background tab `setInterval` is throttled to once per second. If it stalls,
+- Draining via `getGamepads()` has not been proven on its own on hardware (see the XInput quirk). Chrome may only expose
+  the gamepad after a button press, and in a background tab `setInterval` is throttled to once per second. If it stalls,
   replug.
-- **This web version has not run against the real controller yet.** Everything was tested against the simulated
-  controller, a port of the Python `tests/fake_device.py`. The protocol itself was verified on hardware (firmware 1.10,
-  wired) by the Linux project.
-- Live button feedback was only tested with a fake `getGamepads()` (unit and E2E), **not with the real controller**.
-  The `standard` mapping in Switch mode and the Home index depend on Chrome recognising the controller.
-- 2.4G dongle: not tested by the Linux project either.
+- In the Flatpak Brave the gamepad only showed up after turning the controller off and on with the browser already open
+  (the sandbox cannot see `/run/udev`). Until then the drawing does not light up.
+- Tested on the real controller only on Linux, in XInput, through the 2.4G dongle (firmware 1.10): reading, writing and
+  deleting a macro and a combo, and live button feedback. **Not tested on hardware:** cable, Switch mode, the DInput
+  preview, Windows and macOS.
+- The `standard` mapping in Switch mode and the Home index depend on Chrome recognising the controller.
 - As in Python, answers are matched by command only, not by offset. A late answer for another chunk could land in the
   wrong place; the final read-back catches that when writing, but not on the initial read.
 - Deliberate differences from Python: ranges checked before encoding, a name that does not fit in 32 bytes is rejected

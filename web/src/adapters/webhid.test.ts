@@ -6,7 +6,7 @@ class FakeHid extends EventTarget {
   vendorId = 0x2dc8
   productId = 0x310b
   productName = 'Ultimate 2'
-  collections: { usagePage?: number }[] = [{ usagePage: 0xff7a }]
+  collections: { usagePage?: number; usage?: number }[] = [{ usagePage: 0xff7a }]
   sent: [number, Uint8Array][] = []
   failOpen = false
   async open() {
@@ -31,9 +31,10 @@ const hid = (over: Partial<FakeHid> = {}) => Object.assign(new FakeHid(), over) 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('filtros', () => {
-  it('cobrem os 3 PIDs nas duas usage pages de config', () => {
+  it('cobrem os 3 PIDs nas duas usage pages de config, mais o gamepad em DInput', () => {
     // espelha protocol.PIDS x discovery.CONFIG_DESCRIPTORS
-    expect(FILTERS).toHaveLength(6)
+    expect(FILTERS).toHaveLength(7)
+    expect(FILTERS).toContainEqual({ vendorId: 0x2dc8, productId: 0x6012, usagePage: 1, usage: 5 })
     expect(FILTERS).toContainEqual({ vendorId: 0x2dc8, productId: 0x6013, usagePage: 0xffa0 })
     expect(FILTERS).toContainEqual({ vendorId: 0x2dc8, productId: 0x310b, usagePage: 0xff7a })
   })
@@ -62,6 +63,16 @@ describe('requestController', () => {
     vi.stubGlobal('navigator', { hid: { requestDevice } })
     expect(await requestController()).toBe(good)
     expect(requestDevice).toHaveBeenCalledWith({ filters: FILTERS })
+  })
+
+  it('sem canal de config aceita o 6012 em DInput, e só ele', async () => {
+    const pick = (d: HIDDevice) => requestController({ requestDevice: async () => [d] } as unknown as HID)
+    const pad = { productId: 0x6012, collections: [{ usagePage: 1, usage: 5 }] }
+    const dinput = hid(pad)
+    expect(await pick(dinput)).toBe(dinput)
+    expect(await pick(hid({ ...pad, productId: 0x310b }))).toBeNull()
+    expect(await pick(hid({ ...pad, vendorId: 1 }))).toBeNull()
+    expect(await pick(hid({ ...pad, collections: [{ usagePage: 1, usage: 6 }] }))).toBeNull()
   })
 
   it('devolve null quando a pessoa cancela', async () => {

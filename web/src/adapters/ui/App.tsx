@@ -2,9 +2,12 @@
 import { useEffect, useReducer, useState } from 'react'
 import { NoAnswerError } from '../../application/link'
 import type { ConfigSession, Plan, Snapshot } from '../../application/config-session'
+import { macrosSupported } from '../../domain/macros'
+import type { MacroSet } from '../../domain/macros'
 import type { ConfigDoc } from '../../domain/types'
 import { profileLabel } from '../../domain/values'
 import type { ProfileIndex } from '../../domain/values'
+import type { DinputPreview } from '../dinput-preview'
 import { Editor, activeProfile, firmware } from './Editor'
 import { ICONS } from './icons'
 import { LivePad } from './Pad'
@@ -73,9 +76,28 @@ function Landing({ wiring, busy, onConnect }: { wiring: Wiring; busy: boolean; o
   )
 }
 
+// sem canal de config nesse modo: nada pra editar, só o desenho acendendo
+function Preview({ preview }: { preview: DinputPreview }) {
+  const [battery, setBattery] = useState<number | null>(null)
+  useEffect(() => preview.onState((s) => setBattery(s.battery)), [preview])
+  return (
+    <section className="device" aria-labelledby="device-title">
+      <h1 id="device-title" translate="no">Ultimate 2</h1>
+      <p className="sub">{`DInput sem fio${battery === null ? '' : ` · bateria ${battery}%`}`}</p>
+      <div className="preview-art" translate="no"><LivePad source={preview} /></div>
+      <p className="hint">Aperte os botões do controle: eles acendem aqui, inclusive PR, PL, L4 e R4.</p>
+      <p className="warn">
+        {ICONS.alert}
+        <span>Nesse modo não dá pra ler nem gravar a configuração. Pra editar, desligue o controle, ligue só com Home (XInput) e conecte de novo.</span>
+      </p>
+    </section>
+  )
+}
+
 export function App({ wiring }: { wiring: Wiring }) {
   const [s, dispatch] = useReducer(reducer, initial)
   const [session, setSession] = useState<ConfigSession | null>(null)
+  const [preview, setPreview] = useState<DinputPreview | null>(null)
   const [panel, setPanel] = useState<PanelKey>('buttons')
   const [jump, setJump] = useState<{ field: string } | null>(null)
   const busy = s.phase === 'busy'
@@ -85,6 +107,11 @@ export function App({ wiring }: { wiring: Wiring }) {
   useEffect(() => {
     if (jump) document.getElementById(jump.field)?.focus()
   }, [jump])
+
+  useEffect(() => preview?.onLost(() => {
+    setPreview(null)
+    dispatch({ type: 'disconnected' })
+  }), [preview])
 
   async function run(text: string, job: () => Promise<void>) {
     dispatch({ type: 'busy', text })
@@ -98,6 +125,11 @@ export function App({ wiring }: { wiring: Wiring }) {
   const connect = (demo: boolean) => run('Conectando e lendo a configuração…', async () => {
     const opened = demo ? wiring.openDemo() : await wiring.openReal()
     if (!opened) return dispatch({ type: 'failed', text: 'Nenhum controle escolhido. Clique em Conectar controle de novo e escolha o 8BitDo na lista.' })
+    if ('preview' in opened) {
+      await opened.preview.open()
+      setPreview(opened.preview)
+      return dispatch({ type: 'preview' })
+    }
     const read = await opened.session.connect()
     setSession(opened.session)
     dispatch({ type: 'loaded', snap: read, demo: opened.demo, text: 'Configuração lida do controle.' })
@@ -106,14 +138,26 @@ export function App({ wiring }: { wiring: Wiring }) {
   const reread = () => run('Relendo do controle…', async () => {
     const read = await (session as ConfigSession).readConfig()
     dispatch({ type: 'loaded', snap: read, demo: s.demo, text: 'Configuração relida, edições locais descartadas.' })
+    if (panel === 'macros') await loadMacros(read)
   })
+
+  async function loadMacros({ record }: Snapshot) {
+    if (macrosSupported(record.toDoc())) dispatch({ type: 'macrosLoaded', macros: await (session as ConfigSession).readMacros(record) })
+  }
+  const readMacros = () => run('Lendo as macros…', () => loadMacros(snap as Snapshot))
+
+  // são até 63 pedidos por macro: só lê quando a pessoa abre o painel
+  function openPanel(p: PanelKey) {
+    setPanel(p)
+    if (p === 'macros' && !s.macros && !busy && macrosSupported(s.doc as ConfigDoc)) void readMacros()
+  }
 
   // o plano é puro (só compara registro), dá pra montar a cada render e contar o q tá staged
   function draft(): { plan: Plan; count: number } | { problem: string } | null {
     if (!snap || !session) return null
     try {
-      const plan = session.planChanges(snap.record, s.doc as ConfigDoc, snap.theme, s.theme)
-      return { plan, count: plan.changed.length + (plan.theme === null ? 0 : 1) }
+      const plan = session.planChanges(snap.record, s.doc as ConfigDoc, snap.theme, s.theme, s.macros && { before: s.macrosRead as MacroSet, after: s.macros })
+      return { plan, count: plan.changed.length + plan.macros.length + (plan.theme === null ? 0 : 1) }
     } catch (e) {
       return { problem: message(e) }
     }
@@ -128,7 +172,8 @@ export function App({ wiring }: { wiring: Wiring }) {
   })
 
   const disconnect = () => run('Desconectando…', async () => {
-    await (session as ConfigSession).disconnect()
+    await (preview ? preview.close() : (session as ConfigSession).disconnect())
+    setPreview(null)
     setSession(null)
     dispatch({ type: 'disconnected' })
   })
@@ -191,7 +236,7 @@ export function App({ wiring }: { wiring: Wiring }) {
       )}
 
       <main id="conteudo" inert={review}>
-        {!snap ? (
+        {preview ? <Preview preview={preview} /> : !snap ? (
           <Landing wiring={wiring} busy={busy} onConnect={connect} />
         ) : (
           <>
@@ -205,7 +250,7 @@ export function App({ wiring }: { wiring: Wiring }) {
                 <span>{s.demo ? 'Controle simulado' : 'Conectado via WebHID'}</span>
               </p>
             </section>
-            <Editor state={s} dispatch={dispatch} panel={panel} onPanel={setPanel} changed={changed} />
+            <Editor state={s} dispatch={dispatch} panel={panel} onPanel={openPanel} onReadMacros={readMacros} changed={changed} />
           </>
         )}
       </main>
@@ -230,11 +275,12 @@ export function App({ wiring }: { wiring: Wiring }) {
           <p role="status" aria-live="polite" className={`status ${s.status?.tone ?? ''} ${busy ? 'busy' : ''}`}>{s.status?.text}</p>
           {snap && (
             <div className="session">
-              <button type="button" disabled={busy} onClick={backup} title="Baixa o registro de 1592 bytes (.bin)">{ICONS.download}Backup</button>
+              <button type="button" disabled={busy} onClick={backup} title="Baixa o registro de 1592 bytes (.bin); os passos das macros não entram">{ICONS.download}Backup</button>
               <button type="button" disabled={busy} onClick={reread} title="Relê do controle e descarta as edições">{ICONS.reload}Reler</button>
               <button type="button" disabled={busy} onClick={disconnect}>{ICONS.power}Desconectar</button>
             </div>
           )}
+          {preview && <div className="session"><button type="button" disabled={busy} onClick={disconnect}>{ICONS.power}Desconectar</button></div>}
           {snap && <span className="fw">{`firmware ${firmware(snap)}`}</span>}
         </div>
       </footer>

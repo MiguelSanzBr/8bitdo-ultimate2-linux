@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { browserWiring } from './wiring'
+import type { Opened } from './wiring'
+import { DinputPreview } from '../dinput-preview'
 import { DRAIN_MS } from '../gamepad-drain'
 import type { LiveInput } from '../../domain/live-input'
 
@@ -32,14 +34,20 @@ describe('browserWiring', () => {
     })
     const getGamepads = vi.fn(() => [])
     const nav = { hid: { requestDevice: async () => [device] }, getGamepads } as unknown as Navigator
-    const opened = await browserWiring(nav, { ...FAST, timeoutMs: 50 }).openReal()
-    expect(opened?.demo).toBe(false)
-    const pending = opened?.session.connect().catch((e: Error) => e.name)
+    const opened = await browserWiring(nav, { ...FAST, timeoutMs: 50 }).openReal() as Opened
+    expect(opened.demo).toBe(false)
+    const pending = opened.session.connect().catch((e: Error) => e.name)
     await vi.advanceTimersByTimeAsync(100)
     // ninguém responde do outro lado, mas o dreno rodou durante a tentativa
     expect(await pending).toBe('NoAnswerError')
     expect(getGamepads).toHaveBeenCalled()
     vi.useRealTimers()
+  })
+
+  it('controle em DInput sem fio vira prévia', async () => {
+    const device = { vendorId: 0x2dc8, productId: 0x6012, collections: [{ usagePage: 1, usage: 5 }] }
+    const nav = { hid: { requestDevice: async () => [device] } } as unknown as Navigator
+    expect(await browserWiring(nav).openReal()).toEqual({ preview: expect.any(DinputPreview) })
   })
 
   it('tela inicial: acende com o gamepad q o Chrome já expõe, sem WebHID, e para de ler no fim', () => {
