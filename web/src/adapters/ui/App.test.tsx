@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App'
+import { DinputPreview } from '../dinput-preview'
 import type { Wiring } from './wiring'
 import { ConfigSession } from '../../application/config-session'
 import type { InputDrain } from '../../application/ports'
 import { DemoTransport } from '../demo'
 import { decode, encode } from '../../domain/record'
-import { CMD_GET_THEME, CMD_WRITE } from '../../domain/packet'
+import { CMD_GET_THEME, CMD_MACRO_READ, CMD_WRITE } from '../../domain/packet'
 import { IDLE } from '../../domain/live-input'
 import type { LiveInput } from '../../domain/live-input'
 
@@ -176,10 +177,10 @@ describe('categorias e desenho', () => {
     expect(tile('Botões')).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('só mostra categoria q a versão web edita (sem giroscópio nem macro)', async () => {
+  it('só mostra categoria q a versão web edita (sem giroscópio)', async () => {
     await demo()
     const names = within(screen.getByRole('group', { name: 'Categorias' })).getAllByRole('button').map((b) => b.textContent)
-    expect(names).toEqual(['Botões', 'Analógicos', 'Gatilhos', 'LEDs', 'Perfil'])
+    expect(names).toEqual(['Botões', 'Analógicos', 'Gatilhos', 'LEDs', 'Macros', 'Perfil'])
   })
 
   it.each([
@@ -483,9 +484,9 @@ describe('botões acendendo ao vivo', () => {
     expect(lit('L3')).toBe(true)
   })
 
-  it('traseiros, L4/R4 e o botão estrela não acendem: o Gamepad API não entrega eles', () => {
+  it('o botão estrela não acende: nenhum modo entrega ele', () => {
     setup()
-    for (const name of ['PL', 'PR', 'L4', 'R4', 'Star']) expect(part(name)).toBeNull()
+    expect(part('Star')).toBeNull()
   })
 })
 
@@ -557,5 +558,163 @@ describe('acabamento da interface', () => {
     expect(name).toHaveAttribute('autocomplete', 'off')
     expect(name).toHaveAttribute('spellcheck', 'false')
     expect(name).toHaveAttribute('name', 'profile-name')
+  })
+})
+
+describe('combos', () => {
+  it('só os botões extras juntam funções; grava e volta aberto', async () => {
+    const { t, user } = await demo()
+    expect(screen.getAllByText('Apertar vários juntos')).toHaveLength(4)
+    const chips = within(screen.getByRole('group', { name: 'PR: funções juntas', hidden: true }))
+    const chip = (name: string) => chips.getByRole('button', { name, hidden: true })
+    await user.click(chip('B'))
+    expect(screen.getByLabelText('PR (P1)')).toHaveValue('B')
+    await user.click(chip('A'))
+    expect(screen.getByLabelText('PR (P1)')).toHaveValue('A+B')
+    await user.click(screen.getByRole('button', { name: 'Revisar e gravar' }))
+    expect(changes()).toEqual(['Perfil 1 · mapping/P1 None → A+B'])
+    await user.click(screen.getByRole('button', { name: 'Gravar no controle' }))
+    await screen.findByText('Gravado na flash e conferido na releitura.')
+    expect(decode(t.cfg).slots[0].mapping.P1).toBe('A+B')
+    await user.click(chip('A'))
+    await user.click(chip('B'))
+    expect(screen.getByLabelText('PR (P1)')).toHaveValue('None')
+  })
+})
+
+describe('macros', () => {
+  async function open(t = new DemoTransport()) {
+    const ctx = await demo(t)
+    await ctx.user.click(tile('Macros'))
+    await screen.findByText('Macros lidas do controle.')
+    return ctx
+  }
+  const button = (name: string | RegExp) => screen.getByRole('button', { name })
+  const save = async (user: Awaited<ReturnType<typeof demo>>['user']) => {
+    await user.click(button('Revisar e gravar'))
+    const list = changes()
+    await user.click(button('Gravar no controle'))
+    await screen.findByText('Gravado na flash e conferido na releitura.')
+    return list
+  }
+
+  it('cria, edita passos, grava e relê igual', async () => {
+    const { t, user } = await open()
+    await user.click(button('Criar macro'))
+    await user.type(screen.getByLabelText('Nome'), 'Combo')
+    await user.selectOptions(screen.getByLabelText('Repetições'), '3')
+    await user.click(button('A'))
+    await user.click(button('+ Passo'))
+    fireEvent.change(screen.getByLabelText('Duração do passo (ms) (valor)'), { target: { value: '250' } })
+    await user.click(button('Duplicar'))
+    await user.click(button('B'))
+    await user.click(button('Subir passo'))
+    await user.click(button('Descer passo'))
+    await user.click(button('1. A 100 ms'))
+    expect(button('Subir passo')).toBeDisabled()
+    expect(await save(user)).toEqual(['Perfil 1 · Macro 1 vazia → PR: A · pausa · B (3×)'])
+    expect(bar()).toBeNull()
+
+    await user.click(button('Reler'))
+    await screen.findByText('Macros lidas do controle.')
+    expect(button('Macro 1 Combo')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1. A 100 ms', '2. pausa 250 ms', '3. B 250 ms'])
+
+    await user.click(button('Remover'))
+    await user.click(button('Remover'))
+    expect(button('Remover')).toBeDisabled()
+    await user.selectOptions(screen.getByLabelText('Repetições'), 'loop')
+    await user.selectOptions(screen.getByLabelText('Disparar com o botão'), 'L4')
+    fireEvent.change(screen.getByLabelText('Intervalo entre repetições (ms)'), { target: { value: '40' } })
+    expect(await save(user)).toEqual(['Perfil 1 · Macro 1 PR: A · pausa · B (3×) → L4: B (repete até apertar de novo)'])
+
+    await user.click(button('Apagar macro'))
+    expect(screen.getByText('Esta macro está vazia.')).toBeInTheDocument()
+    await save(user)
+    expect(decode(t.cfg).slots[0].macros.total_cnt).toBe(0)
+  })
+
+  it('a segunda macro já vem com outro botão; escolher o mesmo trava a gravação', async () => {
+    const { user } = await open()
+    await user.click(button('Criar macro'))
+    await user.click(button('Macro 2 vazia'))
+    await user.click(button('Criar macro'))
+    expect(screen.getByLabelText('Disparar com o botão')).toHaveValue('P2')
+    await user.selectOptions(screen.getByLabelText('Disparar com o botão'), 'P1')
+    expect(bar()).toHaveTextContent(/duas macros no mesmo botão/)
+    expect(button('Revisar e gravar')).toBeDisabled()
+  })
+
+  it('mantém o q veio de fora: analógico no passo e repetições fora da lista', async () => {
+    const t = new DemoTransport()
+    const doc = decode(t.cfg)
+    Object.assign(doc.slots[0].macros.records[0] as object, { key_map: '0x02000000', max_steps: 1, cycles_num: 7 })
+    t.cfg = encode(doc, t.cfg).record
+    t.macros(3 << 8).set([100, 0, 0, 0, 0, 0, 0, 127, 127, 127])
+    const { user } = await open(t)
+    expect(screen.getByLabelText('Repetições')).toHaveValue('7')
+    expect(screen.getByText(/mexe os analógicos/)).toBeInTheDocument()
+    await user.click(tile('Botões'))
+    t.log = []
+    await user.click(tile('Macros'))
+    expect(t.log).toEqual([])
+  })
+
+  it('falha na leitura deixa tentar de novo', async () => {
+    const t = new DemoTransport()
+    const doc = decode(t.cfg)
+    Object.assign(doc.slots[0].macros.records[0] as object, { key_map: '0x02000000', max_steps: 1, cycles_num: 1 })
+    t.cfg = encode(doc, t.cfg).record
+    t.silent.add(CMD_MACRO_READ)
+    const { user } = await demo(t)
+    await user.click(tile('Macros'))
+    await screen.findByText(/não respondeu/)
+    t.silent.clear()
+    await user.click(button('Ler macros'))
+    expect(await screen.findByText('Macros lidas do controle.')).toBeInTheDocument()
+  })
+
+  it('fora do XInput explica e não lê nada', async () => {
+    const t = new DemoTransport()
+    t.cfg[16] = 1
+    const { user } = await demo(t)
+    await user.click(tile('Macros'))
+    expect(screen.getByText(/só podem ser editadas no modo XInput/)).toBeInTheDocument()
+    await user.click(button('Reler'))
+    await screen.findByText(/Configuração relida/)
+    expect(t.log.some(([c]) => c === CMD_MACRO_READ)).toBe(false)
+  })
+})
+
+describe('DInput sem fio', () => {
+  async function preview() {
+    const device = Object.assign(new EventTarget(), { opened: false, open: async () => void (device.opened = true), close: async () => void (device.opened = false) })
+    const hid = new EventTarget()
+    const ctx = setup({ openReal: async () => ({ preview: new DinputPreview(device as unknown as HIDDevice, hid as unknown as HID) }) })
+    await ctx.user.click(screen.getByRole('button', { name: 'Conectar controle' }))
+    await screen.findByText('DInput sem fio: só teste de entradas.')
+    return { ...ctx, device, hid }
+  }
+
+  it('acende os extras, mostra a bateria e não oferece edição', async () => {
+    const { user, device } = await preview()
+    const data = new Uint8Array(33)
+    data.set([0x0f, 127, 127, 127, 127, 0, 0, 4, 0, 1, 0, 0, 0, 80])
+    act(() => void device.dispatchEvent(Object.assign(new Event('inputreport'), { reportId: 1, data: new DataView(data.buffer) })))
+    expect(screen.getByText('DInput sem fio · bateria 80%')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-part="P1"]')).toHaveClass('lit'))
+    expect(document.querySelector('[data-part="P3"]')).toHaveClass('lit')
+    expect(document.querySelector('[data-part="P2"]')).not.toHaveClass('lit')
+    expect(screen.queryByRole('group', { name: 'Categorias' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Desconectar' }))
+    expect(await screen.findByRole('button', { name: 'Conectar controle' })).toBeEnabled()
+    expect(device.opened).toBe(false)
+  })
+
+  it('controle desligado volta pra tela inicial', async () => {
+    const { device, hid } = await preview()
+    act(() => void hid.dispatchEvent(Object.assign(new Event('disconnect'), { device })))
+    expect(screen.getByRole('button', { name: 'Conectar controle' })).toBeEnabled()
+    expect(status()).toHaveTextContent('Desconectado.')
   })
 })

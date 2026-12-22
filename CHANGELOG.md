@@ -2,6 +2,12 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+* Web version: a **Macros** panel (the four macros of each profile, written and read back with the other changes),
+  several functions at once on PR, PL, L4 and R4, and the wireless DInput preview (#35). Checked against the simulated
+  controller only.
+
 ## 0.1.0-beta.9 — 2026-12-16
 
 * Macros on the Ultimate 2 (#20): `u2ctl macros` reads them with their steps as JSON and `u2ctl apply-macros` writes

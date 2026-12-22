@@ -187,17 +187,25 @@ commit, verificação por releitura, backup `.bin`.
 
 Editável na tela: perfis (criar com os padrões do app, renomear), os 22 botões, zona morta e alcance dos analógicos,
 faixas dos gatilhos, as 8 opções (inverter eixos, trocar analógicos/gatilhos/d-pad, vibração nos gatilhos), tema de LED
-e as cores do tema dynamic.
+e as cores do tema dynamic. PR, PL, L4 e R4 também mandam várias funções juntas (`A+B`).
+
+Macros (só em XInput): as quatro de cada perfil, com nome, botão, repetições, intervalo e passos (duração e botões). Os
+passos são lidos da flash quando o painel abre e gravados na mesma revisão do resto: a macro antiga é desligada, os passos
+são gravados e relidos, e só então o registro liga a nova (porta do `macros.py`).
+
+DInput sem fio (controle ligado com B + Home): só mostra o que tá apertado, inclusive PR/PL/L4/R4, e a bateria. Não há
+canal de config nesse modo e a página não manda nada pro controle.
 
 A tela segue o layout do app desktop: o mesmo desenho do controle (portado do `geometry.py` pra SVG) com legendas
-clicáveis q levam pro campo, um bloco por categoria (Botões, Analógicos, Gatilhos, LEDs, Perfil), abas de perfil no
+clicáveis q levam pro campo, um bloco por categoria (Botões, Analógicos, Gatilhos, LEDs, Macros, Perfil), abas de perfil no
 topo e uma barra com o número de alterações staged. Tema claro e escuro, segue o sistema e tem botão pra trocar.
 Com alteração staged o navegador pergunta antes de fechar ou recarregar a aba, e dá pra usar tudo pelo teclado (Tab
 mostra o foco, tem link pra pular pro conteúdo e a revisão prende o foco no diálogo).
 
-Não portado (o byte é preservado, só não tem tela): editor de macros, giroscópio (six-axis), força da vibração,
+Não portado (o byte é preservado, só não tem tela): giroscópio (six-axis), força da vibração,
 faixa da vibração dos gatilhos, cores do hotwheel e dos 24 LEDs do custom, troca do `gamepad_mode`. Também ficaram de
-fora: consulta de edição/cor (`81 05`), status do controle atrás do dongle (bateria), polling do perfil ativo, restaurar
+fora: gravar macro ou escolher o botão dela apertando no controle, aviso de macro tocando, JSON de macros do `u2ctl`
+(o backup `.bin` também não leva os passos), consulta de edição/cor (`81 05`), status do controle atrás do dongle (bateria), polling do perfil ativo, restaurar
 backup (use o `u2ctl restore`), escrita parcial (`changed_span`, aqui grava o registro
 inteiro como o `u2ctl apply`) e interface em inglês.
 
@@ -211,7 +219,8 @@ inteiro como o `u2ctl apply`) e interface em inglês.
   projeto Linux.
 - Os botões acendendo ao vivo só foram testados com `getGamepads()` falso (unitário e E2E), **não com o controle de
   verdade**. O mapping `standard` no modo Switch e o índice do Home dependem do Chrome reconhecer o controle.
-- Dongle 2.4G: nem o projeto Linux testou ainda.
+- Macros, combos e a prévia do DInput também só rodaram contra dados simulados; os bytes foram conferidos com os do
+  código Python. O dongle 2.4G foi testado pelo projeto Linux, não por essa versão.
 - Como no Python, a resposta é casada só pelo comando, não pelo offset. Uma resposta atrasada de outro pedaço pode
   entrar no lugar errado; a releitura final pega isso na gravação, mas não na leitura inicial.
 - Diferenças em relação ao Python, de propósito: faixas conferidas antes do encode, nome q não cabe em 32 bytes é
