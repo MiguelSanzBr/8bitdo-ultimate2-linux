@@ -132,8 +132,9 @@ triggers, `0x100` swap LS/d-pad, `0x8000` trigger rumble. Other bits are not ful
 ## Macros
 
 A slot's `macros` section holds four 52-byte macro records; the steps they play live in flash apart from the record,
-one 4 KB area per macro, kept per `gamepad_mode` and slot. From the app's `readMacro` / `writeMacro` and the DLL's
-`ReadMacro`, `WriteMacro` and `EraseMacro`.
+one 4 KB area per macro and slot, separate for `gamepad_mode` 1 and 3 (mode 0 is not separate, see
+[Switch mode](#macros-in-switch-mode)). From the app's `readMacro` / `writeMacro` and the DLL's `ReadMacro`,
+`WriteMacro` and `EraseMacro`.
 
 Macro record `r` (`record_macro_content_t`, at `508 + 216s + 52r`):
 
@@ -179,8 +180,26 @@ record whose byte was set to 1 still played the XInput steps, with other steps w
 Bluetooth (Android) the controller does not use custom profiles: the profile button does not switch, and a macro on
 Down in profile 1 played nothing (Down went through as itself). Mode 1's area for slot 2, macro 0 holds no macro: it
 is the controller's Bluetooth pairing store (the host adapter's address, bytes reversed, then key material; after a
-Bluetooth session the firmware appended a new entry), so writing or erasing it would wipe the pairings. Not tried: the
-Switch mode.
+Bluetooth session the firmware appended a new entry), so writing or erasing it would wipe the pairings.
+
+### Macros in Switch mode
+
+Mode 0 has no step area of its own, at least for slot 0 / macro 0: it reads, erases and writes the XInput (mode 3)
+one, and **writing with mode 0 corrupts the XInput steps**. Each step below was read back with both modes (Ultimate 2
+Wireless, firmware 1.10, receiver 1.06; [#34](https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux/issues/34)):
+
+| Step | Mode 3 reads | Mode 0 reads |
+|---|---|---|
+| start | erased | erased |
+| write A, A with mode 3 | A, A | the same A, A bytes |
+| write B, B, B with mode 0 | other bytes, not B, B, B | the same bytes as mode 3 |
+| erase with mode 0 only | erased | erased |
+
+Other slots and macros were not tried with mode 0. Do not write or erase with it: use mode 3.
+
+Switch mode itself (power on holding Y, through the receiver, which then shows up as `057e:2009` and has no config
+channel) uses the custom profiles and the macros written in XInput: a macro on Down in profile 1, written in XInput,
+played the same in both modes.
 
 ## Live input
 

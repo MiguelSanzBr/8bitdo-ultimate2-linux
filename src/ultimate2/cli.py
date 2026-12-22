@@ -183,7 +183,7 @@ def _emit(doc, path):
 
 def _xinput_only(doc):
     # Bluetooth (Android) ignores custom profiles, and mode 1's area for slot 2 macro 0 is the Bluetooth pairing store
-    # (docs/PROTOCOL.md, Macros); Switch was not tried
+    # (docs/PROTOCOL.md, Macros); a write with mode 0 (Switch) corrupts the XInput steps
     if doc["gamepad_mode"] != 3:
         fail("macros only work in XInput mode for now: switch the controller to XInput")
 
