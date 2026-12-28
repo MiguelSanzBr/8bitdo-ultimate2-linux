@@ -1,7 +1,7 @@
 // Value objects do controle. As faixas vêm do docs/PROTOCOL.md e do README do 8bitdo-ultimate2-linux;
 // o Python não barra nada disso, aqui barra antes de qualquer byte mudar.
 import { THEMES } from './packet'
-import { KEYCODES } from './record'
+import { KEYCODES, comboCode } from './record'
 
 export class InvariantError extends Error {
   name = 'InvariantError'
@@ -37,7 +37,7 @@ export function changeProblem(path: string, value: unknown): string | null {
   if (/^triggers\/(left|right)_(start|end)$/.test(field)) return inRange(value, 255) ? null : `${path}: gatilho vai de 0 a 255`
   if (/^mapping\/(?!flag$)/.test(field)) {
     // código desconhecido lido do controle volta como hex e tem q continuar valendo
-    return KEY_NAMES.has(value as string) || /^0x[0-9a-f]{8}$/.test(value as string) ? null : `${path}: função desconhecida`
+    return KEY_NAMES.has(value as string) || comboCode(String(value)) !== null || /^0x[0-9a-f]{8}$/.test(value as string) ? null : `${path}: função desconhecida`
   }
   if (/^led_\w+\/(bg_)?color$/.test(field)) return /^#[0-9a-f]{6}$/i.test(value as string) ? null : `${path}: cor tem q ser #rrggbb`
   return null

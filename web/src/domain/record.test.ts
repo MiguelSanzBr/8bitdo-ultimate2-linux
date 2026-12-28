@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BUTTONS, CRC_FIELD, FEATURES, FIELDS, FLAGS, KEYCODES, decode, defaultSlot, encode, getField, putField, recordProblem,
+  BUTTONS, CRC_FIELD, FEATURES, FIELDS, FLAGS, KEYCODES, comboCode, decode, defaultSlot, encode, getField, putField, recordProblem,
 } from './record'
 import { CFG_SIZE, crc16 } from './packet'
+import type { ConfigDoc } from './types'
+import { demoRecord } from '../adapters/demo'
 import { DEFAULT_SLOT0_HEX, blankRecord, hex } from '../test/fixtures'
 
 const u32 = (n: number) => {
@@ -286,5 +288,29 @@ describe('recordProblem', () => {
     edited[300] = 0x55
     expect(recordProblem(edited, base)).toMatch(/CRC/)
     expect(recordProblem(record.slice(0, 100), base)).toMatch(/1592/)
+  })
+})
+
+describe('combos', () => {
+  const field = (d: ConfigDoc) => d.slots[0].mapping.P1
+
+  it('A+B+Up: mesmos bytes do Python, e volta com o mesmo nome', () => {
+    const base = hex(DEFAULT_SLOT0_HEX)
+    const doc = decode(base)
+    doc.slots[0].mapping.P1 = 'A+B+Up'
+    const { record } = encode(doc, base)
+    expect(record.slice(300, 304)).toEqual(hex('00320000'))
+    expect(record.slice(12, 16)).toEqual(hex('503d0000'))
+    expect(field(decode(record))).toBe('A+B+Up')
+  })
+
+  it('função q não combina é recusada; código misturado continua em hex', () => {
+    expect(comboCode('A+Home')).toBeNull()
+    expect(comboCode('A')).toBeNull()
+    const doc = decode(demoRecord())
+    doc.slots[0].mapping.P1 = '0x00022000'
+    expect(field(decode(encode(doc, demoRecord()).record))).toBe('0x00022000')
+    doc.slots[0].mapping.P1 = 'A+Home'
+    expect(() => encode(doc, demoRecord())).toThrow()
   })
 })

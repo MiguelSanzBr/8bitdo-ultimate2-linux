@@ -6,7 +6,10 @@ import { NoAnswerError } from './link'
 import { DemoTransport } from '../adapters/demo'
 import { ConfigRecord } from '../domain/config-record'
 import { InvariantError } from '../domain/values'
-import { CMD_SET_THEME, CMD_WRITE } from '../domain/packet'
+import { emptyMacros, newStep } from '../domain/macros'
+import type { Macro, MacroSet } from '../domain/macros'
+import { decode } from '../domain/record'
+import { CMD_MACRO_ERASE, CMD_MACRO_WRITE, CMD_SET_THEME, CMD_WRITE } from '../domain/packet'
 import { IDLE } from '../domain/live-input'
 import type { LiveInput } from '../domain/live-input'
 
@@ -182,5 +185,54 @@ describe('Input ao vivo', () => {
     expect(new ConfigSession(t, drain, FAST).onInput((i) => seen.push(i))).toBe(off)
     push({ ...IDLE, pressed: ['A'] })
     expect(seen).toEqual([{ ...IDLE, pressed: ['A'] }])
+  })
+})
+
+describe('Macros', () => {
+  const macro = (ms: number): Macro => ({ name: 'M', trigger: 'P1', cycles: 2, interval_ms: 0, steps: [{ ...newStep(), ms, buttons: ['A'] }] })
+  const only = (m: Macro | null): MacroSet => emptyMacros().with(0, [m, null, null, null])
+
+  async function written() {
+    const ctx = await connected()
+    const { s, snap } = ctx
+    const plan = s.planChanges(snap.record, snap.record.toDoc(), 2, 2, { before: only(null), after: only(macro(50)) })
+    expect([plan.changed, plan.macros.length]).toEqual([[], 1])
+    const { record } = await s.applyChanges(s.confirm(plan))
+    ctx.t.log.length = 0
+    return { ...ctx, record }
+  }
+
+  it('grava passos e registro, e lê igual', async () => {
+    const { s, record } = await written()
+    expect(await s.readMacros(record)).toEqual(only(macro(50)))
+  })
+
+  it('parou no meio: a macro antiga fica desligada, e tentar de novo resolve', async () => {
+    const { t, s, record } = await written()
+    const plan = () => s.confirm(s.planChanges(record, record.toDoc(), 2, 2, { before: only(macro(50)), after: only(macro(80)) }))
+    t.silent.add(CMD_MACRO_ERASE)
+    await expect(s.applyChanges(plan())).rejects.toThrow(NoAnswerError)
+    expect(decode(t.cfg).slots[0].macros.records[0]?.max_steps).toBe(0)
+    t.silent.clear()
+    const out = await s.applyChanges(plan())
+    expect(await s.readMacros(out.record)).toEqual(only(macro(80)))
+  })
+
+  it('passos q voltam diferentes viram VerifyError e a macro não é ligada', async () => {
+    const { t, s, record } = await written()
+    const send = t.send.bind(t)
+    t.send = async (p) => {
+      await send(p)
+      if (new DataView(p.buffer).getUint16(2, true) === CMD_MACRO_WRITE) t.macros(3 << 8)[0] = 0
+    }
+    const plan = s.planChanges(record, record.toDoc(), 2, 2, { before: only(macro(50)), after: only(macro(80)) })
+    await expect(s.applyChanges(s.confirm(plan))).rejects.toThrow(VerifyError)
+    expect(decode(t.cfg).slots[0].macros.records[0]?.max_steps).toBe(0)
+  })
+
+  it('fora do XInput não lê', async () => {
+    const { t, s } = await connected()
+    t.cfg[16] = 1
+    await expect(s.readMacros((await s.readConfig()).record)).rejects.toThrow(InvariantError)
   })
 })

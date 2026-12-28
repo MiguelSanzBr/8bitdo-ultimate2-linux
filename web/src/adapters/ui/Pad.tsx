@@ -22,7 +22,8 @@ const THROW = 8
 type Part = LivePart | 'LT' | 'RT'
 const TRIGGER_PARTS = ['LT', 'RT'] as const
 const STICK_PARTS = ['L3', 'R3'] as const
-const SHOULDER_PARTS = ['LB', 'RB'] as const
+// L4/R4 e PL/PR só chegam no DInput; o Gamepad API não entrega
+const SHOULDER_PARTS = ['LB', 'RB', 'P3', 'P4'] as const
 
 interface Live {
   input: LiveInput
@@ -70,9 +71,8 @@ function Drawing({ input, held, onPress }: Live) {
         )
       })}
       {SHOULDERS.map((p, i) => {
-        const part = SHOULDER_PARTS[i]
-        // L4/R4 não chegam pelo Gamepad API
-        return part ? <path key={i} {...key(part, on(part), 'part')} d={closedPath(p)} /> : <path key={i} className="part" d={closedPath(p)} />
+        const part = SHOULDER_PARTS[i] as Part
+        return <path key={part} {...key(part, on(part), 'part')} d={closedPath(p)} />
       })}
       {ROUND.map(([x, y, r, t, part]) => (
         <g key={`${x},${y}`} {...(part && key(part, on(part)))}>
@@ -88,8 +88,8 @@ function Drawing({ input, held, onPress }: Live) {
       <path className="part" d={closedPath(DPAD_CROSS)} />
       <path className="part" d={`M${DPAD[0] - DPAD_X} ${DPAD[1] - DPAD_X}l${2 * DPAD_X} ${2 * DPAD_X}M${DPAD[0] - DPAD_X} ${DPAD[1] + DPAD_X}l${2 * DPAD_X} ${-2 * DPAD_X}`} />
       {DPAD_ARMS.map(([part, x, y, w, h]) => <rect key={part} {...key(part, on(part), 'part arm')} x={x} y={y} width={w} height={h} rx={4} />)}
-      {PADDLES.map(([x1, y1, x2, y2, t]) => (
-        <g key={t}>
+      {PADDLES.map(([x1, y1, x2, y2, t, part]) => (
+        <g key={t} {...key(part, on(part))}>
           <rect className="part" x={x1} y={y1} width={x2 - x1} height={y2 - y1} rx={7} />
           <text x={(x1 + x2) / 2} y={(y1 + y2) / 2} className="mini">{t}</text>
         </g>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ControllerLink, NoAnswerError, RETRIES } from './link'
 import { DemoTransport } from '../adapters/demo'
 import type { ReportChannel } from './ports'
-import { CFG_SIZE, CHUNK, CMD_COMMIT, CMD_GET_THEME, CMD_INFO, CMD_READ, CMD_REPORT, CMD_WRITE, REPORT_SIZE } from '../domain/packet'
+import { CFG_SIZE, CHUNK, CMD_COMMIT, CMD_GET_THEME, CMD_INFO, CMD_MACRO_ERASE, CMD_MACRO_WRITE, CMD_READ, CMD_REPORT, CMD_WRITE, REPORT_SIZE } from '../domain/packet'
 
 // timeouts curtos pros caminhos de falha (o equivalente do fixture `fast` do test_device.py)
 const FAST = { timeoutMs: 15, commitTimeoutMs: 15, settleMs: 0 }
@@ -156,5 +156,40 @@ describe('ControllerLink com transporte quebrado', () => {
   it('erro no envio sobe pra quem chamou', async () => {
     const t: ReportChannel = { kind: 'webhid', open: async () => {}, close: async () => {}, onReport: () => () => {}, send: () => Promise.reject(new Error('desconectado')) }
     await expect(new ControllerLink(t, FAST).getTheme()).rejects.toThrow('desconectado')
+  })
+})
+
+describe('macros', () => {
+  const STEPS = Uint8Array.from({ length: 70 }, (_, i) => i)
+  const SUB = (3 << 8) | 1
+
+  it('apaga, grava de 32 em 32 com 0xFF na sobra, commit e lê de volta', async () => {
+    const { t, dev } = setup()
+    t.macros(SUB).fill(0)
+    await dev.writeMacro(3, 1, 2, STEPS)
+    expect(t.log).toEqual([
+      [CMD_REPORT, 0, 0, 0], [CMD_MACRO_ERASE, SUB, 4096, 8192], [CMD_MACRO_WRITE, SUB, 32, 8192], [CMD_MACRO_WRITE, SUB, 32, 8224],
+      [CMD_MACRO_WRITE, SUB, 32, 8256], [CMD_COMMIT, 0x123, 0, 0], [CMD_REPORT, 1, 0, 0],
+    ])
+    expect(await dev.readMacro(3, 1, 2, 70)).toEqual(STEPS)
+    const area = t.macros(SUB)
+    expect([area[8191], area[8192 + 70], area[8192 + 4095], area[8192 + 4096]]).toEqual([0, 0xff, 0xff, 0])
+  })
+
+  it('sem passos só apaga; grande demais não manda nada', async () => {
+    const { t, dev } = setup()
+    await dev.writeMacro(3, 0, 0, new Uint8Array())
+    expect(t.log.some(([c]) => c === CMD_MACRO_WRITE)).toBe(false)
+    t.log = []
+    await expect(dev.writeMacro(3, 0, 0, new Uint8Array(4097))).rejects.toThrow(/4096/)
+    expect(t.log).toEqual([])
+  })
+
+  it('erase sem resposta: não grava nada e religa os reports', async () => {
+    const { t, dev } = setup()
+    t.silent.add(CMD_MACRO_ERASE)
+    await expect(dev.writeMacro(3, 0, 0, STEPS)).rejects.toThrow(/apagou/)
+    expect(t.log.some(([c]) => c === CMD_MACRO_WRITE)).toBe(false)
+    expect(t.log.at(-1)?.slice(0, 2)).toEqual([CMD_REPORT, 1])
   })
 })

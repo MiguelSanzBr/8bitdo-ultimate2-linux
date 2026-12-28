@@ -1,28 +1,29 @@
 // Edição staged do perfil escolhido, um painel por categoria: nada aqui fala com o controle, só despacha pro reducer.
+import { useState } from 'react'
 import type { CSSProperties, Dispatch, ReactNode } from 'react'
 import type { Snapshot } from '../../application/config-session'
 import { PIDS, THEMES } from '../../domain/packet'
-import { KEYCODES, defaultSlot } from '../../domain/record'
+import { COMBO_KEYS, KEYCODES } from '../../domain/record'
 import type { BUTTONS } from '../../domain/record'
 import type { ConfigDoc, Slot } from '../../domain/types'
 import { gamepadModeName, profileIndex, profileLabel } from '../../domain/values'
+import { Chips, Slider, Switch, mark, printed } from './fields'
 import { ICONS } from './icons'
+import { Macros } from './Macros'
 import type { PanelKey } from './pad-geometry'
 import type { Action, State } from './state'
 
-export const PANELS: [PanelKey, string][] = [['buttons', 'Botões'], ['sticks', 'Analógicos'], ['triggers', 'Gatilhos'], ['leds', 'LEDs'], ['profile', 'Perfil']]
+export const PANELS: [PanelKey, string][] = [['buttons', 'Botões'], ['sticks', 'Analógicos'], ['triggers', 'Gatilhos'], ['leds', 'LEDs'], ['macros', 'Macros'], ['profile', 'Perfil']]
 export const THEME_LABEL: Readonly<Record<number, string>> = { 2: 'Dinâmico', 3: 'Roda', 4: 'Personalizado', 5: 'Desligado' }
 export const themeLabel = (t: number | null) => THEME_LABEL[t ?? -1] ?? 'desconhecido'
 export const firmware = ({ info }: Snapshot) => `${(info.firmware / 100).toFixed(2)}${info.beta ? ` beta ${info.beta}` : ''}`
 
 const KEY_NAMES = [...new Set(Object.values(KEYCODES))]
 type Button = (typeof BUTTONS)[number]
-// P1/P2 são as borboletas de trás, P3/P4 os botões pequenos do lado do LB/RB (docs/PROTOCOL.md)
 const GROUPS: [string, Button[]][] = [
   ['Frente', ['A', 'B', 'X', 'Y']], ['Ombros e gatilhos', ['LB', 'RB', 'LT', 'RT', 'P3', 'P4']], ['D-pad', ['Up', 'Down', 'Left', 'Right']],
   ['Centro', ['Select', 'Start', 'Star', 'Home']], ['Clique dos analógicos', ['L3', 'R3']], ['Traseiros', ['P1', 'P2']],
 ]
-const ALIAS: Partial<Record<Button, [string, string]>> = { P1: ['PR', 'P1'], P2: ['PL', 'P2'], P3: ['L4', 'P3'], P4: ['R4', 'P4'] }
 const PRESETS = ['#7c3aed', '#ff2d75', '#ff8a00', '#ffd60a', '#30d158', '#00c7be', '#0a84ff', '#ffffff']
 
 interface Props {
@@ -30,10 +31,11 @@ interface Props {
   dispatch: Dispatch<Action>
   panel: PanelKey
   onPanel: (p: PanelKey) => void
+  onReadMacros: () => void
   changed: ReadonlySet<string>
 }
 
-export function Editor({ state, dispatch, panel, onPanel, changed }: Props) {
+export function Editor({ state, dispatch, panel, onPanel, onReadMacros, changed }: Props) {
   const doc = state.doc as ConfigDoc
   const n = state.profile
   const slot = doc.slots[n]
@@ -43,7 +45,7 @@ export function Editor({ state, dispatch, panel, onPanel, changed }: Props) {
   const empty = (
     <div className="empty">
       <p>Esse perfil tá vazio no controle.</p>
-      <button type="button" className="primary" onClick={() => dispatch({ type: 'edit', fn: (d) => void (d.slots[n] = defaultSlot(d, n, profileLabel(n)).slots[n]) })}>
+      <button type="button" className="primary" onClick={() => dispatch({ type: 'create' })}>
         Criar com os padrões do app
       </button>
     </div>
@@ -53,6 +55,7 @@ export function Editor({ state, dispatch, panel, onPanel, changed }: Props) {
     sticks: () => <Ranges {...ctx} sec="sticks" />,
     triggers: () => <Ranges {...ctx} sec="triggers" />,
     leds: () => <Leds {...ctx} theme={state.theme} onTheme={(t) => dispatch({ type: 'theme', theme: t })} />,
+    macros: () => <Macros key={n} state={state} dispatch={dispatch} onRead={onReadMacros} />,
     profile: () => <Profile {...ctx} state={state} />,
   }
 
@@ -80,8 +83,6 @@ interface Ctx {
   dirty: (path: string) => boolean
 }
 
-const mark = (on: boolean) => (on ? { 'data-changed': '' } : {})
-
 function Buttons({ slot, edit, dirty }: Ctx) {
   return (
     <div className="groups">
@@ -90,14 +91,16 @@ function Buttons({ slot, edit, dirty }: Ctx) {
           <legend>{group}</legend>
           {buttons.map((b) => {
             const value = slot.mapping[b] as string
-            const alias = ALIAS[b]
+            const name = printed(b)
+            const set = (v: string) => edit((s) => void (s.mapping[b] = v))
             return (
               <div key={b} className="remap" translate="no" {...mark(dirty(`mapping/${b}`))}>
-                <label htmlFor={`map-${b}`} className="key">{alias ? <>{alias[0]} <small>({alias[1]})</small></> : b}</label>
+                <label htmlFor={`map-${b}`} className="key">{name === b ? b : <>{name} <small>({b})</small></>}</label>
                 <span className="to" aria-hidden="true">{ICONS.arrow}</span>
-                <select id={`map-${b}`} value={value} onChange={(e) => edit((s) => void (s.mapping[b] = e.target.value))}>
+                <select id={`map-${b}`} value={value} onChange={(e) => set(e.target.value)}>
                   {(KEY_NAMES.includes(value) ? KEY_NAMES : [value, ...KEY_NAMES]).map((k) => <option key={k} value={k}>{k}</option>)}
                 </select>
+                {name !== b && <Combo name={name} value={value} onChange={set} />}
               </div>
             )
           })}
@@ -107,32 +110,16 @@ function Buttons({ slot, edit, dirty }: Ctx) {
   )
 }
 
-interface SliderProps {
-  id: string
-  label: string
-  max: number
-  value: number
-  changed: boolean
-  onChange: (v: number) => void
-}
+const COMBO = Object.keys(COMBO_KEYS)
 
-function Slider({ id, label, max, value, changed, onChange }: SliderProps) {
-  const set = (e: { target: { value: string } }) => onChange(Number(e.target.value))
+// só os botões extras combinam, igual o app desktop
+function Combo({ name, value, onChange }: { name: string; value: string; onChange: (v: string) => void }) {
+  const [open] = useState(value.includes('+'))
   return (
-    <div className="slider" {...mark(changed)}>
-      <label htmlFor={id}>{label}</label>
-      <input id={id} type="range" min={0} max={max} value={value} onChange={set} style={{ '--p': `${(Math.min(value, max) / max) * 100}%` } as CSSProperties} />
-      <input type="number" aria-label={`${label} (valor)`} min={0} max={max} value={value} onChange={set} />
-    </div>
-  )
-}
-
-function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <label className="switch">
-      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span>{label}</span>
-    </label>
+    <details className="combo" open={open}>
+      <summary>Apertar vários juntos</summary>
+      <Chips label={`${name}: funções juntas`} options={COMBO} value={value.split('+')} onChange={(v) => onChange(v.join('+') || 'None')} />
+    </details>
   )
 }
 

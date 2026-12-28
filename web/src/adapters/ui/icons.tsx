@@ -18,6 +18,7 @@ export const ICONS = {
       }).join('')} />
     </Icon>
   ),
+  macros: <Icon><rect x={-13} y={-11} width={26} height={22} rx={5} /><path d="M-4 -5v10l9 -5z" /></Icon>,
   profile: <Icon><circle cy={-8} r={5} /><path d="M-11 10A11 11 0 0 1 11 10" /></Icon>,
   theme: <Icon box="0 0 24 24"><circle cx={12} cy={12} r={8.5} /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></Icon>,
   download: <Icon box="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></Icon>,

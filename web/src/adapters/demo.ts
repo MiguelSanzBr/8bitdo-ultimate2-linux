@@ -3,7 +3,8 @@
 // Implementa os dois ports: canal e dreno. Igual o firmware, fica mudo enquanto ninguém drena o joystick.
 import { decode, defaultSlot, encode } from '../domain/record'
 import {
-  CFG_SIZE, CMD_COMMIT, CMD_GET_THEME, CMD_INFO, CMD_READ, CMD_REPORT, CMD_SET_THEME, CMD_WRITE, REPORT_SIZE, crc16,
+  CFG_SIZE, CMD_COMMIT, CMD_GET_THEME, CMD_INFO, CMD_MACRO_ERASE, CMD_MACRO_READ, CMD_MACRO_WRITE, CMD_READ, CMD_REPORT, CMD_SET_THEME, CMD_WRITE,
+  MACRO_AREA, MACRO_CHUNK, REPORT_SIZE, crc16,
 } from '../domain/packet'
 import type { InputDrain, ReportChannel } from '../application/ports'
 import { IDLE } from '../domain/live-input'
@@ -29,6 +30,8 @@ export class DemoTransport implements ReportChannel, InputDrain {
   drop = 0
   silent = new Set<number>()
   corruptCommit = false
+  // gamepad_mode << 8 | perfil -> as 4 áreas de macro
+  macroFlash = new Map<number, Uint8Array>()
   running = false
   log: [cmd: number, sub: number, length: number, offset: number][] = []
   private listeners = new Set<(r: Uint8Array) => void>()
@@ -63,6 +66,12 @@ export class DemoTransport implements ReportChannel, InputDrain {
     return () => this.listeners.delete(cb)
   }
 
+  macros(sub: number): Uint8Array {
+    const area = this.macroFlash.get(sub) ?? new Uint8Array(4 * MACRO_AREA).fill(0xff)
+    this.macroFlash.set(sub, area)
+    return area
+  }
+
   async send(pkt: Uint8Array): Promise<void> {
     if (pkt.length < 18 || pkt[0] !== 0x81 || pkt[1] !== 4) return
     const v = new DataView(pkt.buffer, pkt.byteOffset, pkt.byteLength)
@@ -85,6 +94,16 @@ export class DemoTransport implements ReportChannel, InputDrain {
     } else if (cmd === CMD_WRITE) {
       this.pending.set(pkt.subarray(18, 18 + length), off)
       this.reply(cmd, new Uint8Array(), total, off, length)
+    } else if (cmd === CMD_MACRO_READ) {
+      this.reply(cmd, this.macros(sub).slice(off, off + Math.min(length, MACRO_CHUNK)), total, off)
+    } else if (cmd === CMD_MACRO_WRITE) {
+      // flash: escrever só baixa bit, quem levanta é o erase
+      const area = this.macros(sub)
+      pkt.subarray(18, 18 + length).forEach((b, i) => { area[off + i] = (area[off + i] as number) & b })
+      this.reply(cmd, new Uint8Array(), total, off, length)
+    } else if (cmd === CMD_MACRO_ERASE) {
+      this.macros(sub).fill(0xff, off, off + v.getUint32(6, true))
+      this.reply(cmd)
     } else if (cmd === CMD_COMMIT) {
       this.cfg = this.pending.slice()
       if (this.corruptCommit) this.cfg[100] = (this.cfg[100] as number) ^ 0xff

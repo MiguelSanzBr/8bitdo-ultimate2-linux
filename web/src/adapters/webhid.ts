@@ -3,17 +3,23 @@
 import { PIDS, USAGE_PAGES, VID } from '../domain/packet'
 import type { ReportChannel } from '../application/ports'
 
-export const FILTERS: HIDDeviceFilter[] = Object.keys(PIDS).flatMap((pid) =>
-  USAGE_PAGES.map((usagePage) => ({ vendorId: VID, productId: Number(pid), usagePage })))
+// em DInput sem fio só existe a coleção de gamepad, sem canal de config
+const DINPUT = { vendorId: VID, productId: 0x6012, usagePage: 1, usage: 5 }
+
+export const FILTERS: HIDDeviceFilter[] = [...Object.keys(PIDS).flatMap((pid) =>
+  USAGE_PAGES.map((usagePage) => ({ vendorId: VID, productId: Number(pid), usagePage }))), DINPUT]
 
 export const webHidSupported = (nav: Navigator = navigator) => 'hid' in nav
 
 export const isConfigInterface = (d: HIDDevice) =>
   d.vendorId === VID && d.collections.some((c) => USAGE_PAGES.includes(c.usagePage as number))
 
+export const isDinputGamepad = (d: HIDDevice) => d.vendorId === DINPUT.vendorId && d.productId === DINPUT.productId
+  && d.collections.some((c) => c.usagePage === DINPUT.usagePage && c.usage === DINPUT.usage)
+
 export async function requestController(hid: HID = navigator.hid): Promise<HIDDevice | null> {
   const devices = await hid.requestDevice({ filters: FILTERS })
-  return devices.find(isConfigInterface) ?? null
+  return devices.find(isConfigInterface) ?? devices.find(isDinputGamepad) ?? null
 }
 
 export class WebHidTransport implements ReportChannel {
@@ -36,7 +42,7 @@ export class WebHidTransport implements ReportChannel {
     try {
       if (!this.device.opened) await this.device.open()
     } catch (e) {
-      throw new Error('Não deu pra abrir o canal de config do controle. No Linux o Chrome precisa da regra udev 70-8bitdo-u2.rules pra abrir o hidraw.', { cause: e })
+      throw new Error('Não deu pra abrir o controle. No Linux o Chrome precisa da regra udev 70-8bitdo-u2.rules pra abrir o hidraw.', { cause: e })
     }
     this.device.addEventListener('inputreport', this.onInput)
   }

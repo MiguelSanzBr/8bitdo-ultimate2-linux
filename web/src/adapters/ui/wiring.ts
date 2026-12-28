@@ -3,7 +3,8 @@ import { ConfigSession } from '../../application/config-session'
 import type { LinkOpts } from '../../application/link'
 import { DemoTransport } from '../demo'
 import { GamepadDrain } from '../gamepad-drain'
-import { WebHidTransport, requestController, webHidSupported } from '../webhid'
+import { DinputPreview } from '../dinput-preview'
+import { WebHidTransport, isConfigInterface, requestController, webHidSupported } from '../webhid'
 import type { InputDrain } from '../../application/ports'
 
 export interface Opened {
@@ -14,7 +15,8 @@ export interface Opened {
 export interface Wiring {
   supported: boolean
   openDemo(): Opened
-  openReal(): Promise<Opened | null>
+  // preview = DInput sem fio, só mostra o q tá apertado
+  openReal(): Promise<Opened | { preview: DinputPreview } | null>
   // tela inicial, antes de qualquer sessão: só o gamepad q o navegador já enxerga
   onInput: InputDrain['onInput']
 }
@@ -28,6 +30,7 @@ export function browserWiring(nav: Navigator = navigator, opts: Partial<LinkOpts
     },
     async openReal() {
       const device = await requestController(nav.hid)
+      if (device && !isConfigInterface(device)) return { preview: new DinputPreview(device, nav.hid) }
       return device && { session: new ConfigSession(new WebHidTransport(device), new GamepadDrain(() => nav.getGamepads()), opts), demo: false }
     },
     onInput(cb) {

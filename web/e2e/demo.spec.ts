@@ -32,7 +32,7 @@ test('cabe em 375px sem rolagem horizontal', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   await page.getByRole('button', { name: 'Abrir modo demo' }).click()
   await expect(page.getByRole('status')).toHaveText('Configuração lida do controle.')
-  for (const name of ['Botões', 'Analógicos', 'Gatilhos', 'LEDs', 'Perfil']) {
+  for (const name of ['Botões', 'Analógicos', 'Gatilhos', 'LEDs', 'Macros', 'Perfil']) {
     await page.getByRole('button', { name, exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   }
@@ -80,4 +80,27 @@ test('gamepad com o A apertado acende o A no desenho da tela inicial', async ({ 
   await page.goto('./')
   await expect(page.locator('svg.pad [data-part="A"]')).toHaveClass(LIT)
   await expect(page.locator('svg.pad [data-part="B"]')).not.toHaveClass(LIT)
+})
+
+test('modo demo: cria uma macro e um combo, grava e relê do controle', async ({ page }) => {
+  await demo(page)
+  await page.getByText('Apertar vários juntos').first().click()
+  const combo = page.getByRole('group', { name: 'L4: funções juntas' })
+  await combo.getByRole('button', { name: 'A', exact: true }).click()
+  await combo.getByRole('button', { name: 'B', exact: true }).click()
+  await expect(page.getByLabel('L4 (P3)')).toHaveValue('A+B')
+
+  await page.getByRole('button', { name: 'Macros', exact: true }).click()
+  await page.getByRole('button', { name: 'Criar macro' }).click()
+  await page.getByRole('group', { name: 'Botões do passo' }).getByRole('button', { name: 'X', exact: true }).click()
+  await page.getByRole('button', { name: 'Revisar e gravar' }).click()
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([/mapping\/P3\s*None → A\+B/, /Macro 1\s*vazia → PR: X \(1×\)/])
+  await page.getByRole('button', { name: 'Gravar no controle' }).click()
+  await expect(page.getByRole('status')).toHaveText('Gravado na flash e conferido na releitura.')
+
+  await page.getByRole('button', { name: 'Reler' }).click()
+  await expect(page.getByRole('status')).toHaveText('Macros lidas do controle.')
+  await expect(page.getByRole('button', { name: '1. X 100 ms' })).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })

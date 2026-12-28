@@ -18,6 +18,10 @@ export const KEYCODES: Readonly<Record<number, string>> = {
   0x08000001: 'RS_Up', 0x08000002: 'RS_Down', 0x08000004: 'RS_Left', 0x08000008: 'RS_Right',
   0x08000010: 'LS_Up', 0x08000020: 'LS_Down', 0x08000040: 'LS_Left', 0x08000080: 'LS_Right',
 }
+// funções q um botão manda juntas ("A+B", sempre nesta ordem); as outras não são um bit só
+export const COMBO_KEYS: Readonly<Record<string, number>> = Object.fromEntries(
+  ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'L3', 'R3', 'Select', 'Start', 'Up', 'Down', 'Left', 'Right']
+    .map((n) => [n, Number(Object.entries(KEYCODES).find(([, v]) => v === n)?.[0])]))
 export const FEATURES: Readonly<Record<number, string>> = {
   0x1: 'invert_LS_X', 0x2: 'invert_LS_Y', 0x4: 'invert_RS_X', 0x8: 'invert_RS_Y',
   0x10: 'swap_sticks', 0x80: 'swap_triggers', 0x100: 'swap_LS_dpad', 0x8000: 'trigger_rumble',
@@ -33,6 +37,18 @@ type Value = string | number | null | string[]
 
 const FEATURE_BITS = Object.keys(FEATURES).reduce((a, k) => a + Number(k), 0)
 const hex8 = (v: number) => '0x' + v.toString(16).padStart(8, '0')
+
+function comboName(code: number): string | null {
+  const keys = Object.entries(COMBO_KEYS).filter(([, bit]) => code & bit)
+  return keys.length > 1 && keys.reduce((a, [, bit]) => a + bit, 0) === code ? keys.map(([n]) => n).join('+') : null
+}
+
+// null = não é combo ou tem função q não combina
+export function comboCode(val: string): number | null {
+  const parts = val.split('+')
+  if (parts.length < 2 || !parts.every((p) => Object.hasOwn(COMBO_KEYS, p))) return null
+  return parts.reduce((a, p) => a | (COMBO_KEYS[p] as number), 0)
+}
 
 function buildFields(): Field[] {
   const f: Field[] = [
@@ -104,7 +120,7 @@ export function getField(buf: Uint8Array, off: number, kind: Kind): Value {
   if (kind === 'H') return v.getUint16(off, true)
   const n = v.getUint32(off, true)
   if (kind === 'F') return FLAGS[n] ?? hex8(n)
-  if (kind === 'K') return KEYCODES[n] ?? hex8(n)
+  if (kind === 'K') return KEYCODES[n] ?? comboName(n) ?? hex8(n)
   if (kind === 'M') {
     if (n === 0xffffffff) return hex8(n)
     const names = Object.entries(FEATURES).filter(([b]) => n & Number(b)).map(([, name]) => name)
@@ -154,7 +170,7 @@ export function putField(buf: Uint8Array, off: number, kind: Kind, val: unknown)
   } else {
     let n: number
     if (kind === 'F') n = fromNames(FLAGS, val)
-    else if (kind === 'K') n = fromNames(KEYCODES, val)
+    else if (kind === 'K') n = (typeof val === 'string' ? comboCode(val) : null) ?? fromNames(KEYCODES, val)
     else if (kind === 'M') {
       if (typeof val === 'string') n = parseHex(val)
       else if (Array.isArray(val)) n = val.reduce((a: number, x) => a + fromNames(FEATURES, x), 0)

@@ -59,3 +59,10 @@ describe('changeProblem', () => {
     expect(changeProblem('slots/0/name', 'Linux')).toBeNull()
   })
 })
+
+describe('combo no remapeamento', () => {
+  it('aceita só funções q combinam', () => {
+    expect(changeProblem('slots/0/mapping/P1', 'A+B')).toBeNull()
+    expect(changeProblem('slots/0/mapping/P1', 'A+Home')).toMatch(/desconhecida/)
+  })
+})
