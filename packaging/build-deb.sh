@@ -3,7 +3,7 @@
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | sed 's/b\([0-9]*\)$/~beta\1/')
+VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/pyproject.toml" | sed 's/b\([0-9]*\)/~beta\1/; s/\.post/./')
 PKG=ultimate2
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT

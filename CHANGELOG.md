@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.0-beta.9.2 — 2026-12-28
 
 * `u2ctl battery` also reads the Ultimate 2 Wireless through its 2.4G dongle, in XInput and in DInput. It only looked at
   Bluetooth and said the receiver does not report it, while `u2ctl info` and `u2gui` showed the level (#38).
