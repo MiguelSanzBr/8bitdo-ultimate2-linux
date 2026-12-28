@@ -36,7 +36,8 @@ def parser():
     p.add_argument("-n", "--dry-run", action="store_true")
     p = sub.add_parser("theme", help=tr("show or set the active LED theme"))
     p.add_argument("name", nargs="?", choices=list(THEMES.values()))
-    sub.add_parser("battery", help=tr("battery of the controller over Bluetooth (Ultimate 2.4G)"))
+    sub.add_parser("battery", help=tr("battery of the controller: Ultimate 2 through the 2.4G dongle, "
+                                       "Ultimate 2.4G over Bluetooth"))
     sub.add_parser("keepalive", help=tr("keep Ultimate 2.4G pads on X read so they stay connected (systemd user service)"))
     p = sub.add_parser("backup", help=tr("save raw config record"))
     p.add_argument("file")
@@ -90,9 +91,15 @@ def _main(argv=None):
         return
 
     if a.cmd == "battery":
-        b = battery.bluetooth() or fail("no 8BitDo controller reporting its battery: it is only known over "
-                                        "Bluetooth (the 2.4G receiver does not report it)")
-        out(f"{b['name']}: {b['capacity']}% ({b['status'].lower()})")
+        b = battery.bluetooth()
+        if b:
+            out(f"{b['name']}: {b['capacity']}% ({b['status'].lower()})")
+            return
+        level = battery.dongle()
+        if level is None:
+            fail("no 8BitDo controller reporting its battery: it is known for an Ultimate 2 on its 2.4G dongle and an "
+                 "Ultimate 2.4G over Bluetooth, with the controller on")
+        out(f"8BitDo Ultimate 2 Wireless: {level}%")
         return
 
     if a.cmd == "keepalive":

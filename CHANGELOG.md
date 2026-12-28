@@ -4,6 +4,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+* `u2ctl battery` also reads the Ultimate 2 Wireless through its 2.4G dongle, in XInput and in DInput. It only looked at
+  Bluetooth and said the receiver does not report it, while `u2ctl info` and `u2gui` showed the level (#38).
 * Web version: a **Macros** panel (the four macros of each profile, written and read back with the other changes),
   several functions at once on PR, PL, L4 and R4, and the wireless DInput preview (#35). Macros and
   combos were checked on a controller, through the 2.4G dongle; the DInput preview was not.

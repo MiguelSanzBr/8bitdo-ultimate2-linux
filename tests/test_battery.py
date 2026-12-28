@@ -1,4 +1,7 @@
 """Battery over Bluetooth (the kernel's power_supply of the HID pad) and the Ultimate 2.4G's Bluetooth hints in u2ctl."""
+import os
+import socket
+
 import pytest
 
 from fake_device import FakeController
@@ -48,7 +51,42 @@ def test_cli_battery_and_list(monkeypatch, capsys):
     monkeypatch.setattr(battery, "bluetooth", lambda: None)
     run("list")
     assert "battery" not in capsys.readouterr().out
-    with pytest.raises(SystemExit, match="only known over Bluetooth"):
+    with pytest.raises(SystemExit, match="no 8BitDo controller reporting its battery"):
+        run("battery")
+
+
+def test_cli_battery_through_the_ultimate_2_dongle(fake, monkeypatch, capsys):
+    monkeypatch.setattr(battery, "bluetooth", lambda: None)
+    fake.pad = {"battery": 86, "firmware": 110, "edition": 3}
+    run("battery")
+    assert capsys.readouterr().out == "8BitDo Ultimate 2 Wireless: 86%\n"
+    fake.pad = None                                             # on the cable, or switched off
+    with pytest.raises(SystemExit, match="no 8BitDo controller reporting its battery"):
+        run("battery")
+
+
+def test_cli_battery_in_dinput(monkeypatch, capsys):
+    host, pad = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    real_open = os.open
+    monkeypatch.setattr(os, "open", lambda path, *a, **kw: os.dup(host.fileno()) if path == "/dev/hidraw-dinput"
+                        else real_open(path, *a, **kw))
+    monkeypatch.setattr(battery, "bluetooth", lambda: None)
+    monkeypatch.setattr(discovery, "find_devices", lambda: iter([]))
+    monkeypatch.setattr(discovery, "find_dinput_wireless", lambda: "/dev/hidraw-dinput")
+    report = lambda size, level: (b"\x01\x0f" + b"\x7f" * 4 + bytes(8) + bytes([level])).ljust(34, b"\0")[:size]
+    with host, pad:
+        for r in (report(12, 0), report(34, 0x80 | 73)):        # a short report does not carry the battery
+            pad.send(r)
+        run("battery")
+        assert capsys.readouterr().out == "8BitDo Ultimate 2 Wireless: 73%\n"
+        with pytest.raises(SystemExit, match="no 8BitDo controller reporting its battery"):    # switched off: silence
+            run("battery")
+
+
+def test_cli_battery_in_dinput_without_permission(monkeypatch):
+    monkeypatch.setattr(battery, "bluetooth", lambda: None)
+    monkeypatch.setattr(discovery, "find_dinput_wireless", lambda: "/dev/hidraw-dinput")
+    with pytest.raises(SystemExit, match="permission denied on /dev/hidraw-dinput"):
         run("battery")
 
 

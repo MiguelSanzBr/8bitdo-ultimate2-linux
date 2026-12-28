@@ -91,5 +91,5 @@ def test_help_is_translated(pt, capsys):
         cli.main(["--help"])
     out = capsys.readouterr().out
     assert out.startswith("uso: u2ctl") and "mostra esta ajuda e sai" in out and "opções:" in out
-    assert "Configura o 8BitDo Ultimate 2 Wireless" in out and "bateria do controle no Bluetooth" in out
+    assert "Configura o 8BitDo Ultimate 2 Wireless" in out and "bateria do controle: Ultimate 2" in out
     assert argparse._ is mensagens.tr
