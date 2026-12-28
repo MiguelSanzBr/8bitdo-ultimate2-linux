@@ -22,7 +22,8 @@ EXACT = {
     "write edited JSON back": "grava de volta um JSON editado",
     "turn slot 0-2 into a custom profile with app defaults": "cria no perfil 0-2 um perfil com os padrões do app",
     "show or set the active LED theme": "mostra ou muda o tema de LED ativo",
-    "battery of the controller over Bluetooth (Ultimate 2.4G)": "bateria do controle no Bluetooth (Ultimate 2.4G)",
+    "battery of the controller: Ultimate 2 through the 2.4G dongle, Ultimate 2.4G over Bluetooth":
+        "bateria do controle: Ultimate 2 pelo dongle 2.4G, Ultimate 2.4G pelo Bluetooth",
     "keep Ultimate 2.4G pads on X read so they stay connected (systemd user service)":
         "mantém o Ultimate 2.4G no modo X sendo lido para não desligar (serviço de usuário do systemd)",
     "save raw config record": "salva a configuração bruta num arquivo",
@@ -39,9 +40,10 @@ EXACT = {
     # messages
     "Ultimate 2.4G over Bluetooth: no configuration channel there (use the cable or the receiver)":
         "Ultimate 2.4G no Bluetooth: por ali não dá para configurar (use o cabo ou o receptor)",
-    "no 8BitDo controller reporting its battery: it is only known over Bluetooth (the 2.4G receiver does not report "
-    "it)":
-        "nenhum controle 8BitDo informando a bateria: ela só é conhecida pelo Bluetooth (o receptor 2.4G não a informa)",
+    "no 8BitDo controller reporting its battery: it is known for an Ultimate 2 on its 2.4G dongle and an Ultimate 2.4G "
+    "over Bluetooth, with the controller on":
+        "nenhum controle 8BitDo informando a bateria: ela é conhecida no Ultimate 2 pelo dongle 2.4G e no Ultimate 2.4G "
+        "pelo Bluetooth, com o controle ligado",
     "warning: the controller is also connected over Bluetooth, which uses the D-mode configuration: changes made "
     "here (X mode) do not apply there":
         "atenção: o controle também está conectado pelo Bluetooth, que usa a configuração do modo D: o que for mudado "
